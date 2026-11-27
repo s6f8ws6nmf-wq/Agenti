@@ -5,7 +5,10 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
 
 ## Stiahnutie
 
-Najnovšia verzia je v sekcii [Releases](https://github.com/s6f8ws6nmf-wq/Agenti/releases/latest) – súbor `Agenti-<verzia>.zip`.
+Vyber verziu podľa svojho Macu ( → O tomto Macu → Čip/Procesor):
+
+- **Apple Silicon (M1, M2, M3, M4…)**: [Agenti-1.0.4-AppleSilicon.zip](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.0.4-AppleSilicon.zip)
+- **Intel**: [Agenti-1.0.4-Intel.zip](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.0.4-Intel.zip)
 
 1. Rozbaľ ZIP dvojklikom.
 2. Dvojklik na **Otvor Agenti.command** (vyberie správnu verziu pre tvoj Mac), alebo pretiahni appku do Aplikácií.
@@ -39,4 +42,4 @@ Najnovšia verzia je v sekcii [Releases](https://github.com/s6f8ws6nmf-wq/Agenti
 1. Uprav súbory v `app/` a zvýš `version` v `app/package.json`.
 2. Spusti `scripts/pack.sh "/cesta/k/Agenti"` (priečinok s oboma `.app`, napr. z posledného ZIPu).
    Skript aktualizuje aj hash `ElectronAsarIntegrity` v `Info.plist` – bez neho by sa appka nespustila.
-3. Priečinok zabaľ (`zip -qry Agenti-<verzia>.zip Agenti`) a nahraj ho ako nový Release.
+3. Zabaľ každú `.app` zvlášť do `download/Agenti-<verzia>-<AppleSilicon|Intel>.zip` (súbory sú v Git LFS) a aktualizuj odkazy vyššie.
