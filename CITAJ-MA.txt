@@ -1,0 +1,19 @@
+Agenti
+Jedno okno pre Claude, Grok, ChatGPT a Gemini. Bez adresného riadku. Nepotrebuje Chrome.
+Okno sa otvorí v poslednej veľkosti a na poslednom mieste.
+Súbory z chatu sa ukladajú do priečinka Stiahnuté súbory. Počas sťahovania sa otvorí okno Sťahovanie
+s názvom súboru, ukazovateľom priebehu, veľkosťou, rýchlosťou a zostávajúcim časom.
+Priebeh vidíš aj na ikone v Docku. Okno Sťahovanie otvoríš aj v menu Okno → Sťahovanie… (⌥⌘L).
+macOS Big Sur (11) a novšie, Intel aj Apple Silicon.
+
+Stránku zmeníš v menu Agenti (Claude, Grok, ChatGPT, Gemini).
+Preferovaného agenta zmeníš v menu Agenti → Nastavenia. Prvý v zozname sa načíta pri ďalšom otvorení.
+Priečinok so súbormi otvoríš v menu Okno → Stiahnuté súbory.
+
+1. Dvojklik na „Otvor Agenti.command“.
+2. Appku môžeš pretiahnuť do Aplikácií.
+3. Prvýkrát: pravý klik → Otvoriť → Otvoriť.
+4. Ak macOS povie, že je aplikácia poškodená:
+   xattr -cr "/Applications/Agenti (Apple Silicon).app"
+   alebo
+   xattr -cr "/Applications/Agenti (Intel).app"
