@@ -23,7 +23,7 @@
     }
   ],
   "full": {
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-AppleSilicon.zip",
-    "x64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-Intel.zip"
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0.dmg",
+    "x64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0.dmg"
   }
 }

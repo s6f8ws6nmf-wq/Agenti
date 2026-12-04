@@ -8,7 +8,8 @@
 //   1. zabalí app/ do app.asar,
 //   2. vloží app.asar a ikonu (assets/icon/AppIcon.icns) do oboch .app a upraví Info.plist
 //      (verzia + hash ElectronAsarIntegrity – bez neho by sa appka nespustila),
-//   3. vytvorí download/Agenti-<verzia>-AppleSilicon.zip a -Intel.zip,
+//   3. vytvorí download/Agenti-<verzia>-AppleSilicon.zip a -Intel.zip
+//      (po pushnutí z nich GitHub Actions spraví download/Agenti-<verzia>.dmg),
 //   4. zapíše update/<verzia>/ a update/latest.json – podľa neho sa nainštalované
 //      aplikácie samy aktualizujú.
 // Potom stačí commit + push.
@@ -79,7 +80,8 @@ for (const name of apps) {
     cwd: parent,
     stdio: "inherit",
   });
-  full[arch] = `https://github.com/${REPO}/raw/main/download/${zipName}`;
+  // ZIPy na GitHube spojí workflow .github/workflows/dmg.yml do jedného DMG
+  full[arch] = `https://github.com/${REPO}/raw/main/download/Agenti-${version}.dmg`;
   console.log(`ZIP download/${zipName}`);
 }
 

@@ -7,13 +7,11 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
 
 ## Stiahnutie
 
-Vyber verziu podľa svojho Macu ( → O tomto Macu → Čip/Procesor):
+**[Stiahnuť Agenti-1.1.0.dmg](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0.dmg)** – obsahuje verziu pre Apple Silicon (M1–M4) aj pre Intel.
 
-- **Apple Silicon (M1, M2, M3, M4…)**: [Agenti-1.1.0-AppleSilicon.zip](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-AppleSilicon.zip)
-- **Intel**: [Agenti-1.1.0-Intel.zip](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-Intel.zip)
-
-1. Rozbaľ ZIP dvojklikom.
-2. Pretiahni appku do priečinka **Aplikácie** (inak sa nebude vedieť sama aktualizovať).
+1. Otvor DMG dvojklikom.
+2. Pretiahni appku pre svoj Mac ( → O tomto Macu → Čip/Procesor) do priečinka **Aplikácie**
+   (inak sa nebude vedieť sama aktualizovať).
 3. Prvýkrát: pravý klik → Otvoriť → Otvoriť.
 4. Ak macOS hlási, že je aplikácia poškodená:
 
@@ -49,7 +47,8 @@ Vyber verziu podľa svojho Macu ( → O tomto Macu → Čip/Procesor):
 | `assets/icon/` | ikona (`icon.html` je zdroj, `AppIcon.icns` hotová ikona) |
 | `scripts/release.js` | vydanie novej verzie |
 | `update/latest.json` | manifest, podľa ktorého sa aplikácie aktualizujú |
-| `download/` | ZIPy na stiahnutie (Git LFS) |
+| `download/` | DMG na stiahnutie (Git LFS) |
+| `.github/workflows/dmg.yml` | z nahraných ZIPov vytvorí DMG na macOS serveri |
 
 ## Vydanie novej verzie
 
@@ -60,7 +59,8 @@ Vyber verziu podľa svojho Macu ( → O tomto Macu → Čip/Procesor):
    node scripts/release.js "/cesta/k/Agenti" --notes "Čo je nové"
    ```
 
-3. Commit a push. Nainštalované aplikácie si novú verziu nájdu samy.
+3. Commit a push. GitHub Actions zo ZIPov vytvorí `download/Agenti-<verzia>.dmg` (pár minút)
+   a nainštalované aplikácie si novú verziu nájdu samy.
 
 Aktualizácia bez sťahovania celej appky funguje, kým sa nemení verzia Electronu.
 Keby sa menila, zvýš v skripte `minElectron` – staršie aplikácie potom ponúknu stiahnutie celého ZIPu.
