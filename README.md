@@ -19,6 +19,11 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
    xattr -cr "/Applications/Agenti (Apple Silicon).app"
    ```
 
+## Novinky v 1.4.0
+
+- **Tmavý režim je predvolený.** Vzhľad si vyberieš v Nastaveniach alebo v menu
+  **Agenti → Vzhľad**: Systémový, Svetlý alebo Tmavý. Platí pre celú aplikáciu aj pre stránky agentov.
+
 ## Novinky v 1.3.0
 
 - **Celá aplikácia v sklenenom dizajne** – natívne sklo macOS pod celým oknom, bez klasického

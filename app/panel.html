@@ -99,6 +99,13 @@
       <p class="hint">Prvý je preferovaný a načíta sa pri štarte. V tomto poradí sú aj v menu Agenti (⌘1–⌘4).</p>
       <ol id="agents"></ol>
 
+      <h3>Vzhľad</h3>
+      <div class="segmented" id="appearance" role="radiogroup" aria-label="Vzhľad">
+        <button type="button" data-value="system" role="radio">Systémový</button>
+        <button type="button" data-value="light" role="radio">Svetlý</button>
+        <button type="button" data-value="dark" role="radio">Tmavý</button>
+      </div>
+
       <h3>Aplikácia</h3>
       <div class="about" id="about"></div>
       <button type="button" class="btn wide" id="updates">Skontrolovať aktualizácie</button>
@@ -235,7 +242,11 @@
 
       /* ---------- Nastavenia ---------- */
       const agents = document.getElementById("agents");
+      const appearanceButtons = document.querySelectorAll("#appearance button");
+      appearanceButtons.forEach((b) => b.addEventListener("click", () => api.setAppearance(b.dataset.value)));
+
       function renderState(state) {
+        appearanceButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === state.appearance)));
         agents.replaceChildren();
         state.order.forEach((id, index) => {
           const agent = state.agents.find((a) => a.id === id);

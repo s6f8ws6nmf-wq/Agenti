@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, Menu, Notification, ipcMain, nativeImage, shell, session, screen } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, Notification, ipcMain, nativeImage, nativeTheme, shell, session, screen } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const security = require("./security");
@@ -83,8 +83,42 @@ function agentById(id) {
   return AGENTS.find((agent) => agent.id === id) ?? AGENTS[0];
 }
 
+// ---------- Vzhľad: systémový / svetlý / tmavý ----------
+const APPEARANCES = ["system", "light", "dark"];
+const DEFAULT_APPEARANCE = "dark";
+
+function appearance() {
+  const value = settingsData.appearance;
+  return APPEARANCES.includes(value) ? value : DEFAULT_APPEARANCE;
+}
+
+function solidColor() {
+  return nativeTheme.shouldUseDarkColors ? "#1f1f21" : "#f2f1ee";
+}
+
+function applyAppearance() {
+  // themeSource riadi prefers-color-scheme vo všetkých oknách aj sklo macOS
+  nativeTheme.themeSource = appearance();
+  const solid = solidColor();
+  if (mainWindow && !mainWindow.isDestroyed() && !IS_MAC) mainWindow.setBackgroundColor(solid);
+  for (const view of [toolbarView, panelView]) {
+    if (view && !IS_MAC) view.setBackgroundColor(solid);
+  }
+  if (siteView) siteView.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1f1f21" : "#ffffff");
+}
+
+function setAppearance(value) {
+  if (!APPEARANCES.includes(value)) return;
+  settingsData.appearance = value;
+  try {
+    writeSettings();
+  } catch {}
+  applyAppearance();
+  broadcast();
+}
+
 function snapshot() {
-  return { order, activeId, agents: AGENTS, panelOpen, panelTab };
+  return { order, activeId, agents: AGENTS, panelOpen, panelTab, appearance: appearance() };
 }
 
 function sendPanel(channel, value) {
@@ -557,7 +591,7 @@ function createMain() {
     minHeight: 520,
     show: false,
     title: agentById(activeId).name,
-    backgroundColor: "#f2f1ee",
+    backgroundColor: solidColor(),
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
   };
   if (IS_MAC) {
@@ -588,13 +622,13 @@ function createMain() {
   };
 
   toolbarView = new WebContentsView({ webPreferences: uiPreferences });
-  toolbarView.setBackgroundColor(IS_MAC ? "#00000000" : "#f2f1ee");
+  toolbarView.setBackgroundColor(IS_MAC ? "#00000000" : solidColor());
   toolbarView.webContents.loadFile(path.join(__dirname, "toolbar.html"), { query: UI_QUERY });
   lockUi(toolbarView.webContents);
   mainWindow.contentView.addChildView(toolbarView);
 
   siteView = new WebContentsView({ webPreferences: SITE_PREFERENCES });
-  siteView.setBackgroundColor("#ffffff");
+  siteView.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1f1f21" : "#ffffff");
   try {
     siteView.setBorderRadius(12);
   } catch {}
@@ -605,7 +639,7 @@ function createMain() {
   }
 
   panelView = new WebContentsView({ webPreferences: uiPreferences });
-  panelView.setBackgroundColor(IS_MAC ? "#00000000" : "#f2f1ee");
+  panelView.setBackgroundColor(IS_MAC ? "#00000000" : solidColor());
   panelView.webContents.loadFile(path.join(__dirname, "panel.html"), { query: UI_QUERY });
   lockUi(panelView.webContents);
   panelView.webContents.on("focus", () => {
@@ -688,6 +722,19 @@ function buildMenu() {
           type: "checkbox",
           checked: panelOpen && panelTab === "settings",
           click: () => togglePanel("settings"),
+        },
+        {
+          label: "Vzhľad",
+          submenu: [
+            ["system", "Systémový"],
+            ["light", "Svetlý"],
+            ["dark", "Tmavý"],
+          ].map(([value, label]) => ({
+            label,
+            type: "radio",
+            checked: appearance() === value,
+            click: () => setAppearance(value),
+          })),
         },
         {
           label: "Skontrolovať aktualizácie…",
@@ -805,6 +852,10 @@ ipcMain.handle("panel:set-tab", (event, tab) => {
   panelTouched = true;
   setPanelTab(tab);
 });
+ipcMain.handle("app:appearance", (event, value) => {
+  if (fromPanel(event)) setAppearance(value);
+  return snapshot();
+});
 ipcMain.handle("app:info", () => ({ version: app.getVersion(), electron: process.versions.electron }));
 ipcMain.handle("app:check-updates", (event) => {
   if (fromPanel(event)) updater.check(true);
@@ -847,6 +898,11 @@ if (!gotLock) {
       if (!icon.isEmpty()) app.dock.setIcon(icon);
     }
     readSettings();
+    applyAppearance();
+    nativeTheme.on("updated", () => {
+      applyAppearance();
+      broadcast();
+    });
     security.install(store);
     enableDownloads();
     buildMenu();

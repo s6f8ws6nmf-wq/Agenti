@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld("agenti", {
   onDownloads: (callback) => on("downloads", callback),
   // aplikácia
   getInfo: () => ipcRenderer.invoke("app:info"),
+  setAppearance: (value) => ipcRenderer.invoke("app:appearance", value),
   checkUpdates: () => ipcRenderer.invoke("app:check-updates"),
   clearData: () => ipcRenderer.invoke("app:clear-data"),
 });
