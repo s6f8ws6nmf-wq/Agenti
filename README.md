@@ -19,6 +19,14 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
    xattr -cr "/Applications/Agenti (Apple Silicon).app"
    ```
 
+## Novinky v 1.3.0
+
+- **Celá aplikácia v sklenenom dizajne** – natívne sklo macOS pod celým oknom, bez klasického
+  titulkového pruhu; stránka agenta je zaoblená karta „plávajúca“ na skle. Podporuje svetlý aj tmavý režim.
+- **Panel nástrojov hore**: späť / dopredu / znova načítať, prepínač agentov so symbolmi z ikony,
+  a vpravo tlačidlá **Sťahovanie** (s krúžkom priebehu), **Nastavenia** a **Bočný panel**.
+- Pásik načítavania stránky vo farbách agentov.
+
 ## Novinky v 1.2.1
 
 - **Jednotný dizajn** – bočný panel, okno aj ikona v jednom svetlom sklenenom štýle
@@ -69,7 +77,9 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
 | `app/security.js` | zabezpečenie prehliadača, povolenia, identita pre prihlásenie Google |
 | `app/site-preload.js` | úprava stránky prihlásenia Google |
 | `app/updater.js` | automatické aktualizácie |
+| `app/toolbar.html` | sklenený panel nástrojov (navigácia, prepínač agentov, tlačidlá panela) |
 | `app/panel.html` | bočný panel so záložkami Sťahovanie a Nastavenia |
+| `app/ui.css`, `app/glyphs.js` | spoločný dizajn (farby, sklo, tmavý režim) a symboly agentov |
 | `assets/icon/` | ikona (`icon.html` je zdroj, `AppIcon.icns` hotová ikona) |
 | `scripts/release.js` | vydanie novej verzie |
 | `update/latest.json` | manifest, podľa ktorého sa aplikácie aktualizujú |

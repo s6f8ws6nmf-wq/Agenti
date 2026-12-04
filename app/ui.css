@@ -1,0 +1,122 @@
+/* Agenti – spoločný sklenený dizajn (panel nástrojov aj bočný panel).
+   Na macOS je pod tým natívne sklo okna (vibrancy), preto je pozadie
+   len jemne tónované. Inde (html bez triedy .native-glass) je pozadie plné. */
+
+:root {
+  color-scheme: light dark;
+  --ink: #1d1d1f;
+  --muted: #6e6e73;
+  --faint: rgba(0, 0, 0, 0.36);
+  --line: rgba(0, 0, 0, 0.08);
+  --tint: rgba(250, 249, 247, 0.42);
+  --solid: #f2f1ee;
+  --glass: rgba(255, 255, 255, 0.62);
+  --glass-strong: rgba(255, 255, 255, 0.9);
+  --glass-hover: rgba(255, 255, 255, 0.78);
+  --track: rgba(0, 0, 0, 0.06);
+  --rim: rgba(255, 255, 255, 0.9);
+  --claude: #d9693f;
+  --gemini-a: #4f8bf9;
+  --gemini-b: #9b6ff0;
+  --chatgpt: #10a37f;
+  --grok: #1d1d1f;
+  --ok: #0f8a63;
+  --danger: #c2412d;
+  --primary: #1d1d1f;
+  --primary-fg: #fff;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 18px rgba(60, 40, 20, 0.07);
+  --glow-a: rgba(217, 105, 63, 0.12);
+  --glow-b: rgba(79, 139, 249, 0.12);
+  --glow-c: rgba(16, 163, 127, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f5f5f7;
+    --muted: #a1a1a6;
+    --faint: rgba(255, 255, 255, 0.4);
+    --line: rgba(255, 255, 255, 0.1);
+    --tint: rgba(30, 30, 32, 0.38);
+    --solid: #1f1f21;
+    --glass: rgba(255, 255, 255, 0.08);
+    --glass-strong: rgba(255, 255, 255, 0.18);
+    --glass-hover: rgba(255, 255, 255, 0.13);
+    --track: rgba(255, 255, 255, 0.08);
+    --rim: rgba(255, 255, 255, 0.12);
+    --grok: #f5f5f7;
+    --ok: #3cc795;
+    --danger: #ff7a66;
+    --primary: #f5f5f7;
+    --primary-fg: #1d1d1f;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.25);
+    --glow-a: rgba(217, 105, 63, 0.16);
+    --glow-b: rgba(79, 139, 249, 0.16);
+    --glow-c: rgba(16, 163, 127, 0.13);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  color: var(--ink);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  background: var(--solid);
+}
+html.native-glass body { background: var(--tint); }
+
+.glyph { display: block; width: 100%; height: 100%; color: var(--grok); }
+
+/* tlačidlá */
+.btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--glass-strong);
+  color: var(--ink);
+  font: 500 12px/1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.15), inset 0 0 0 0.5px var(--line);
+}
+.btn:hover { background: var(--glass-hover); }
+.btn:disabled { opacity: 0.35; cursor: default; }
+.btn.primary { background: var(--primary); color: var(--primary-fg); }
+
+/* sklenená karta */
+.card {
+  border-radius: var(--radius);
+  background: var(--glass);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: var(--shadow), inset 0 0 0 0.5px var(--rim), inset 0 1px 0 var(--rim);
+}
+
+/* segmentový prepínač */
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--track);
+}
+.segmented button {
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: 500 12px/1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.segmented button[aria-selected="true"],
+.segmented button[aria-pressed="true"] {
+  background: var(--glass-strong);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), inset 0 0 0 0.5px var(--line);
+}

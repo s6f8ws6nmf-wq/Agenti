@@ -18,9 +18,14 @@ const AGENT_IDS = AGENTS.map((agent) => agent.id);
 let mainWindow = null;
 let siteView = null; // stránka agenta (ľavá časť okna)
 let panelView = null; // bočný stĺpec Sťahovanie / Nastavenia (pravá časť)
+let toolbarView = null; // sklenený panel nástrojov hore
 let panelOpen = false;
 let panelTab = "downloads";
 const PANEL_WIDTH = 340;
+const TOOLBAR_HEIGHT = 52;
+const GAP = 8; // okraj okolo stránky – stránka „pláva“ na skle
+const IS_MAC = process.platform === "darwin";
+const UI_QUERY = { glass: IS_MAC ? "1" : "0", traffic: IS_MAC ? "1" : "0" };
 let order = AGENT_IDS.slice();
 let activeId = AGENT_IDS[0];
 
@@ -79,11 +84,27 @@ function agentById(id) {
 }
 
 function snapshot() {
-  return { order, activeId, agents: AGENTS };
+  return { order, activeId, agents: AGENTS, panelOpen, panelTab };
 }
 
 function sendPanel(channel, value) {
-  if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send(channel, value);
+  for (const view of [panelView, toolbarView]) {
+    if (view && !view.webContents.isDestroyed()) view.webContents.send(channel, value);
+  }
+}
+
+function navState() {
+  const site = siteContents();
+  return {
+    canGoBack: Boolean(site && site.navigationHistory.canGoBack()),
+    canGoForward: Boolean(site && site.navigationHistory.canGoForward()),
+    loading: Boolean(site && site.isLoading()),
+    fullscreen: Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()),
+  };
+}
+
+function sendNav() {
+  sendPanel("nav", navState());
 }
 
 function broadcast() {
@@ -468,15 +489,20 @@ const SITE_PREFERENCES = {
 function layout() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const { width, height } = mainWindow.getContentBounds();
+  const top = TOOLBAR_HEIGHT;
   const panelWidth = panelOpen ? Math.min(PANEL_WIDTH, Math.max(0, width - 420)) : 0;
-  if (siteView) siteView.setBounds({ x: 0, y: 0, width: width - panelWidth, height });
-  if (panelView) panelView.setBounds({ x: width - panelWidth, y: 0, width: panelWidth, height });
+  const siteRight = panelOpen ? width - panelWidth : width - GAP;
+  if (toolbarView) toolbarView.setBounds({ x: 0, y: 0, width, height: top });
+  if (siteView) {
+    siteView.setBounds({ x: GAP, y: top, width: Math.max(0, siteRight - GAP), height: Math.max(0, height - top - GAP) });
+  }
+  if (panelView) panelView.setBounds({ x: width - panelWidth, y: top, width: panelWidth, height: Math.max(0, height - top) });
 }
 
 function setPanelTab(tab) {
   panelTab = tab === "settings" ? "settings" : "downloads";
   sendPanel("panel:tab", panelTab);
-  buildMenu();
+  broadcast();
 }
 
 function openPanel(tab, options = {}) {
@@ -491,9 +517,8 @@ function openPanel(tab, options = {}) {
     layout();
   }
   pushDownloads(true);
-  sendPanel("state", snapshot());
+  broadcast();
   if (options.focus) panelView.webContents.focus();
-  buildMenu();
 }
 
 function closePanel() {
@@ -507,10 +532,15 @@ function closePanel() {
     const site = siteContents();
     if (site) site.focus();
   }
-  buildMenu();
+  broadcast();
 }
 
 function togglePanel(tab) {
+  if (!tab) {
+    if (panelOpen) closePanel();
+    else openPanel(panelTab, { focus: true });
+    return;
+  }
   if (panelOpen && panelTab === tab) closePanel();
   else openPanel(tab, { focus: true });
 }
@@ -527,32 +557,57 @@ function createMain() {
     minHeight: 520,
     show: false,
     title: agentById(activeId).name,
-    backgroundColor: "#f6f5f3",
+    backgroundColor: "#f2f1ee",
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
   };
+  if (IS_MAC) {
+    // natívne sklo macOS pod celým oknom, bez klasického titulkového pruhu
+    Object.assign(options, {
+      titleBarStyle: "hiddenInset",
+      trafficLightPosition: { x: 18, y: 18 },
+      vibrancy: "under-window",
+      visualEffectState: "followWindow",
+      backgroundColor: "#00000000",
+    });
+  }
   if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
     options.x = saved.x;
     options.y = saved.y;
   }
   mainWindow = new BrowserWindow(options);
 
+  const uiPreferences = {
+    preload: path.join(__dirname, "preload.js"),
+    nodeIntegration: false,
+    contextIsolation: true,
+    sandbox: true,
+  };
+  const lockUi = (contents) => {
+    contents.on("will-navigate", (event) => event.preventDefault());
+    contents.setWindowOpenHandler(() => ({ action: "deny" }));
+  };
+
+  toolbarView = new WebContentsView({ webPreferences: uiPreferences });
+  toolbarView.setBackgroundColor(IS_MAC ? "#00000000" : "#f2f1ee");
+  toolbarView.webContents.loadFile(path.join(__dirname, "toolbar.html"), { query: UI_QUERY });
+  lockUi(toolbarView.webContents);
+  mainWindow.contentView.addChildView(toolbarView);
+
   siteView = new WebContentsView({ webPreferences: SITE_PREFERENCES });
-  siteView.setBackgroundColor("#f6f5f3");
+  siteView.setBackgroundColor("#ffffff");
+  try {
+    siteView.setBorderRadius(12);
+  } catch {}
   mainWindow.contentView.addChildView(siteView);
   attachSiteBehavior(siteView.webContents);
+  for (const ev of ["did-start-loading", "did-stop-loading", "did-navigate", "did-navigate-in-page"]) {
+    siteView.webContents.on(ev, sendNav);
+  }
 
-  panelView = new WebContentsView({
-    webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
-      nodeIntegration: false,
-      contextIsolation: true,
-      sandbox: true,
-    },
-  });
-  panelView.setBackgroundColor("#f6f5f3");
-  panelView.webContents.loadFile(path.join(__dirname, "panel.html"));
-  panelView.webContents.on("will-navigate", (event) => event.preventDefault());
-  panelView.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  panelView = new WebContentsView({ webPreferences: uiPreferences });
+  panelView.setBackgroundColor(IS_MAC ? "#00000000" : "#f2f1ee");
+  panelView.webContents.loadFile(path.join(__dirname, "panel.html"), { query: UI_QUERY });
+  lockUi(panelView.webContents);
   panelView.webContents.on("focus", () => {
     panelTouched = true;
     clearTimeout(autoCloseTimer);
@@ -564,6 +619,8 @@ function createMain() {
     scheduleSave();
   });
   mainWindow.on("move", scheduleSave);
+  mainWindow.on("enter-full-screen", sendNav);
+  mainWindow.on("leave-full-screen", sendNav);
   mainWindow.on("close", () => {
     clearTimeout(saveTimer);
     saveWindowState();
@@ -590,6 +647,7 @@ function createMain() {
     mainWindow = null;
     siteView = null;
     panelView = null;
+    toolbarView = null;
     panelOpen = false;
   });
 }
@@ -715,7 +773,28 @@ function buildMenu() {
 
 ipcMain.handle("state:get", () => snapshot());
 
-const fromPanel = (event) => panelView && event.sender === panelView.webContents;
+const fromPanel = (event) =>
+  (panelView && event.sender === panelView.webContents) || (toolbarView && event.sender === toolbarView.webContents);
+
+ipcMain.handle("nav:state", () => navState());
+ipcMain.handle("nav:go", (event, action) => {
+  if (!fromPanel(event)) return;
+  const site = siteContents();
+  if (!site) return;
+  if (action === "back" && site.navigationHistory.canGoBack()) site.navigationHistory.goBack();
+  else if (action === "forward" && site.navigationHistory.canGoForward()) site.navigationHistory.goForward();
+  else if (action === "reload") site.reload();
+  site.focus();
+});
+ipcMain.handle("panel:toggle", (event, tab) => {
+  if (!fromPanel(event)) return;
+  togglePanel(tab === "settings" || tab === "downloads" ? tab : undefined);
+});
+ipcMain.handle("window:zoom", (event) => {
+  if (!fromPanel(event) || !mainWindow) return;
+  if (mainWindow.isMaximized()) mainWindow.unmaximize();
+  else mainWindow.maximize();
+});
 
 ipcMain.handle("panel:close", (event) => {
   if (fromPanel(event)) closePanel();
@@ -735,9 +814,10 @@ ipcMain.handle("app:clear-data", async (event) => {
   if (await security.clearBrowsingData(mainWindow || undefined, store)) showAgent(activeId);
 });
 
-ipcMain.handle("agent:select", (_event, id) => {
-  if (!AGENT_IDS.includes(id)) return snapshot();
-  showAgent(id);
+ipcMain.handle("agent:select", (event, id) => {
+  if (!fromPanel(event) || !AGENT_IDS.includes(id)) return snapshot();
+  if (id !== activeId) showAgent(id);
+  else siteContents()?.focus();
   return snapshot();
 });
 

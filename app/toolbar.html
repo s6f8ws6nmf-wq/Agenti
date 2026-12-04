@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="sk">
+  <head>
+    <meta charset="utf-8" />
+    <title>Agenti</title>
+    <link rel="stylesheet" href="ui.css" />
+    <style>
+      body {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 52px;
+        padding: 0 12px 0 84px; /* miesto pre semafor okna */
+        -webkit-app-region: drag;
+        position: relative;
+        overflow: hidden;
+      }
+      html:not(.native-glass) body {
+        background:
+          radial-gradient(40% 140% at 15% 0%, var(--glow-a), transparent 70%),
+          radial-gradient(40% 140% at 85% 0%, var(--glow-b), transparent 70%),
+          var(--solid);
+      }
+      body.fullscreen, body.no-traffic { padding-left: 12px; }
+      button, .agents { -webkit-app-region: no-drag; }
+
+      .group { display: flex; gap: 2px; }
+      .icon-btn {
+        width: 30px;
+        height: 28px;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        position: relative;
+      }
+      .icon-btn:hover:not(:disabled) { background: var(--track); color: var(--ink); }
+      .icon-btn:disabled { opacity: 0.3; cursor: default; }
+      .icon-btn[aria-pressed="true"] { background: var(--glass-strong); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), inset 0 0 0 0.5px var(--line); }
+      .icon-btn svg { width: 17px; height: 17px; }
+
+      .spacer { flex: 1; min-width: 8px; }
+
+      /* prepínač agentov */
+      .agents {
+        display: flex;
+        gap: 2px;
+        padding: 3px;
+        border-radius: 11px;
+        background: var(--track);
+        box-shadow: inset 0 0 0 0.5px var(--line);
+      }
+      .agents button {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 28px;
+        padding: 0 12px 0 9px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
+        font: 500 12.5px/1 inherit;
+        font-family: inherit;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s;
+      }
+      .agents button:hover { color: var(--ink); background: var(--glass-hover); }
+      .agents button[aria-pressed="true"] {
+        background: var(--glass-strong);
+        color: var(--ink);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), inset 0 0 0 0.5px var(--line), inset 0 1px 0 var(--rim);
+      }
+      .agents .g { width: 15px; height: 15px; flex: none; }
+      .agents button:not([aria-pressed="true"]) .g { opacity: 0.8; }
+      @media (max-width: 860px) {
+        .agents button { padding: 0 9px; }
+        .agents .name { display: none; }
+      }
+
+      /* sťahovanie: krúžok priebehu + počet */
+      .ring { position: absolute; inset: 1px 4px; pointer-events: none; }
+      .ring circle { fill: none; stroke-width: 2.4; }
+      .ring .track { stroke: var(--track); }
+      .ring .val { stroke: url(#ring-grad); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 0.25s; }
+      .badge {
+        position: absolute;
+        top: 0;
+        right: 0;
+        min-width: 14px;
+        height: 14px;
+        padding: 0 4px;
+        border-radius: 99px;
+        background: var(--claude);
+        color: #fff;
+        font: 700 9px/14px inherit;
+        font-family: inherit;
+        text-align: center;
+      }
+      .badge[hidden], .ring[hidden] { display: none; }
+      #downloads.done { color: var(--ok); }
+
+      /* pásik načítavania stránky */
+      .loading {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 2px;
+        opacity: 0;
+        transition: opacity 0.3s;
+        background: linear-gradient(90deg, transparent, var(--claude), var(--gemini-b), var(--gemini-a), var(--chatgpt), transparent);
+        background-size: 50% 100%;
+        background-repeat: no-repeat;
+        animation: sweep 1.1s linear infinite;
+      }
+      body.is-loading .loading { opacity: 1; }
+      @keyframes sweep { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+    </style>
+  </head>
+  <body>
+    <div class="group">
+      <button type="button" class="icon-btn" id="back" title="Späť (⌘[)" aria-label="Späť">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="forward" title="Dopredu (⌘])" aria-label="Dopredu">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="reload" title="Znova načítať (⌘R)" aria-label="Znova načítať">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10a5.5 5.5 0 1 1-1.7-4"/><path d="M14.3 2.8v3.6h-3.6"/></svg>
+      </button>
+    </div>
+
+    <div class="spacer"></div>
+    <div class="agents" id="agents" role="tablist" aria-label="Agenti"></div>
+    <div class="spacer"></div>
+
+    <div class="group">
+      <button type="button" class="icon-btn" id="downloads" title="Sťahovanie (⌥⌘L)" aria-label="Sťahovanie" aria-pressed="false">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5v9"/><path d="m6.2 9 3.8 3.8L13.8 9"/><path d="M4.5 16h11"/></svg>
+        <svg class="ring" viewBox="0 0 30 26" hidden>
+          <defs><linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9693f"/><stop offset=".6" stop-color="#9b6ff0"/><stop offset="1" stop-color="#4f8bf9"/></linearGradient></defs>
+          <circle class="track" cx="15" cy="13" r="11"/>
+          <circle class="val" cx="15" cy="13" r="11" stroke-dasharray="69.1" stroke-dashoffset="69.1"/>
+        </svg>
+        <span class="badge" id="badge" hidden></span>
+      </button>
+      <button type="button" class="icon-btn" id="settings" title="Nastavenia (⌘,)" aria-label="Nastavenia" aria-pressed="false">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.8v2M10 15.2v2M17.2 10h-2M4.8 10h-2M15.1 4.9l-1.4 1.4M6.3 13.7l-1.4 1.4M15.1 15.1l-1.4-1.4M6.3 6.3 4.9 4.9"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="sidebar" title="Bočný panel (⌘⇧S)" aria-label="Bočný panel" aria-pressed="false">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.8" y="4" width="14.4" height="12" rx="2.6"/><path d="M12.4 4v12"/><path class="fillpane" d="M12.4 4h2.2a2.6 2.6 0 0 1 2.6 2.6v6.8a2.6 2.6 0 0 1-2.6 2.6h-2.2z" fill="currentColor" stroke="none" opacity="0"/></svg>
+      </button>
+    </div>
+
+    <div class="loading"></div>
+
+    <script src="glyphs.js"></script>
+    <script>
+      const api = window.agenti;
+      if (new URLSearchParams(location.search).get("glass") === "1") document.documentElement.classList.add("native-glass");
+      if (new URLSearchParams(location.search).get("traffic") === "0") document.body.classList.add("no-traffic");
+
+      const $ = (id) => document.getElementById(id);
+      const agentsEl = $("agents");
+      let state = null;
+
+      function renderState(s) {
+        state = s;
+        const key = s.order.join(",");
+        if (agentsEl.dataset.key !== key) {
+          agentsEl.dataset.key = key;
+          agentsEl.replaceChildren();
+          s.order.forEach((id, i) => {
+            const a = s.agents.find((x) => x.id === id);
+            const b = document.createElement("button");
+            b.type = "button";
+            b.dataset.id = id;
+            b.title = `${a.name} (⌘${i + 1})`;
+            b.innerHTML = `<span class="g">${AgentGlyph(id)}</span><span class="name"></span>`;
+            b.querySelector(".name").textContent = a.name;
+            b.addEventListener("click", () => api.select(id));
+            agentsEl.append(b);
+          });
+        }
+        agentsEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === s.activeId)));
+        $("downloads").setAttribute("aria-pressed", String(s.panelOpen && s.panelTab === "downloads"));
+        $("settings").setAttribute("aria-pressed", String(s.panelOpen && s.panelTab === "settings"));
+        $("sidebar").setAttribute("aria-pressed", String(Boolean(s.panelOpen)));
+        document.querySelector(".fillpane").setAttribute("opacity", s.panelOpen ? "0.35" : "0");
+      }
+
+      function renderNav(n) {
+        $("back").disabled = !n.canGoBack;
+        $("forward").disabled = !n.canGoForward;
+        document.body.classList.toggle("is-loading", Boolean(n.loading));
+        document.body.classList.toggle("fullscreen", Boolean(n.fullscreen));
+      }
+
+      function renderDownloads(items) {
+        const active = items.filter((d) => ["progressing", "paused", "stalled"].includes(d.state));
+        const ring = document.querySelector(".ring");
+        const val = document.querySelector(".ring .val");
+        const badge = $("badge");
+        if (active.length) {
+          const total = active.reduce((s, d) => s + (d.total || 0), 0);
+          const got = active.reduce((s, d) => s + d.received, 0);
+          const frac = total > 0 && active.every((d) => d.total) ? Math.min(got / total, 1) : 0.15;
+          ring.hidden = false;
+          val.setAttribute("stroke-dashoffset", String(69.1 * (1 - frac)));
+          badge.hidden = active.length < 2;
+          badge.textContent = String(active.length);
+        } else {
+          ring.hidden = true;
+          badge.hidden = true;
+        }
+        $("downloads").classList.toggle("done", !active.length && items.some((d) => d.state === "completed" && Date.now() - d.startedAt < 60000));
+      }
+
+      $("back").addEventListener("click", () => api.nav("back"));
+      $("forward").addEventListener("click", () => api.nav("forward"));
+      $("reload").addEventListener("click", () => api.nav("reload"));
+      $("downloads").addEventListener("click", () => api.togglePanel("downloads"));
+      $("settings").addEventListener("click", () => api.togglePanel("settings"));
+      $("sidebar").addEventListener("click", () => api.togglePanel());
+      document.body.addEventListener("dblclick", (e) => {
+        if (e.target === document.body || e.target.classList.contains("spacer")) api.zoomWindow();
+      });
+
+      api.getState().then(renderState);
+      api.onState(renderState);
+      api.getNav().then(renderNav);
+      api.onNav(renderNav);
+      api.getDownloads().then(renderDownloads);
+      api.onDownloads(renderDownloads);
+    </script>
+  </body>
+</html>

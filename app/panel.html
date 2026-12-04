@@ -3,127 +3,49 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel</title>
+    <link rel="stylesheet" href="ui.css" />
     <style>
-      /* Jednotný dizajn Agenti – rovnaký jazyk ako ikona: bledé pozadie,
-         jemné farby agentov, biele sklenené karty, systémové písmo macOS. */
-      :root {
-        color-scheme: light;
-        --bg: #f6f5f3;
-        --ink: #1d1d1f;
-        --muted: #6e6e73;
-        --line: rgba(0, 0, 0, 0.08);
-        --glass: rgba(255, 255, 255, 0.66);
-        --glass-strong: rgba(255, 255, 255, 0.86);
-        --track: rgba(0, 0, 0, 0.06);
-        --claude: #d9693f;
-        --gemini-a: #4f8bf9;
-        --gemini-b: #9b6ff0;
-        --chatgpt: #10a37f;
-        --grok: #1d1d1f;
-        --ok: #0f8a63;
-        --danger: #c2412d;
-        --radius: 12px;
-        --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 18px rgba(60, 40, 20, 0.07);
-      }
-      * { box-sizing: border-box; }
-      html, body { margin: 0; height: 100%; }
-      body {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        color: var(--ink);
-        font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
-        -webkit-font-smoothing: antialiased;
+      body { display: flex; flex-direction: column; }
+      html:not(.native-glass) body {
         background:
-          radial-gradient(60% 40% at 0% 0%, rgba(217, 105, 63, 0.13), transparent 70%),
-          radial-gradient(60% 40% at 100% 8%, rgba(79, 139, 249, 0.13), transparent 70%),
-          radial-gradient(70% 40% at 0% 100%, rgba(16, 163, 127, 0.11), transparent 70%),
-          radial-gradient(60% 40% at 100% 100%, rgba(29, 29, 31, 0.06), transparent 70%),
-          var(--bg);
-        box-shadow: inset 1px 0 0 var(--line);
-        user-select: none;
+          radial-gradient(70% 35% at 0% 0%, var(--glow-a), transparent 70%),
+          radial-gradient(70% 35% at 100% 10%, var(--glow-b), transparent 70%),
+          radial-gradient(80% 35% at 0% 100%, var(--glow-c), transparent 70%),
+          var(--solid);
       }
-      header { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px 14px; }
-      .tabs {
-        flex: 1;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        padding: 2px;
-        border-radius: 9px;
-        background: var(--track);
-      }
-      .tabs button {
-        height: 26px;
-        border: 0;
-        border-radius: 7px;
-        background: transparent;
-        color: var(--muted);
-        font: 500 12px/1 inherit;
-        font-family: inherit;
-        cursor: pointer;
-      }
-      .tabs button[aria-selected="true"] {
-        background: var(--glass-strong);
-        color: var(--ink);
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), inset 0 0 0 0.5px rgba(0, 0, 0, 0.04);
-      }
+      header { display: flex; align-items: center; gap: 8px; padding: 4px 12px 8px 6px; }
+      .tabs { flex: 1; }
       .close {
-        width: 26px;
-        height: 26px;
+        width: 24px;
+        height: 24px;
         border: 0;
         border-radius: 99px;
         background: var(--track);
         color: var(--muted);
-        font-size: 15px;
+        font-size: 14px;
         line-height: 1;
         cursor: pointer;
       }
-      .close:hover { background: rgba(0, 0, 0, 0.1); color: var(--ink); }
-      section { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 6px 14px 16px; }
+      .close:hover { color: var(--ink); background: var(--glass-hover); }
+      section { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 12px 14px 6px; }
       section[hidden] { display: none; }
-      h2 { margin: 6px 0 2px; font: 600 15px/1.25 inherit; font-family: inherit; letter-spacing: -0.01em; }
+      h2 { margin: 6px 0 2px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
       h3 { margin: 18px 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
       p.hint { margin: 2px 0 10px; color: var(--muted); font-size: 12px; }
       .toolbar { display: flex; gap: 6px; margin-bottom: 10px; }
-      .toolbar button { flex: 1; }
+      .toolbar .btn { flex: 1; }
       ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-      li {
-        min-width: 0;
-        padding: 10px;
-        border-radius: var(--radius);
-        background: var(--glass);
-        backdrop-filter: blur(20px) saturate(160%);
-        box-shadow: var(--shadow), inset 0 0 0 0.5px rgba(255, 255, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-      }
-      button.btn {
-        height: 26px;
-        padding: 0 10px;
-        border: 0;
-        border-radius: 7px;
-        background: var(--glass-strong);
-        color: var(--ink);
-        font: 500 12px/1 inherit;
-        font-family: inherit;
-        cursor: pointer;
-        white-space: nowrap;
-        box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.15), inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
-      }
-      button.btn:hover { background: #fff; }
-      button.btn:active { background: #eeeef0; }
-      button.btn:disabled { opacity: 0.35; cursor: default; }
-      button.btn.primary { background: var(--ink); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
-      button.btn.primary:hover { background: #000; }
-      button.btn.wide { width: 100%; height: 30px; margin-top: 6px; }
+      li { min-width: 0; padding: 10px; }
+      .btn.wide { width: 100%; height: 30px; margin-top: 6px; }
 
-      /* sťahovanie */
       .top { display: flex; align-items: center; gap: 9px; }
       .icon {
         flex: none;
         width: 30px;
         height: 30px;
         border-radius: 8px;
-        background: linear-gradient(160deg, #fff, rgba(255, 255, 255, 0.6));
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+        background: var(--glass-strong);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), inset 0 0 0 0.5px var(--line);
         color: var(--muted);
         display: grid;
         place-items: center;
@@ -134,13 +56,9 @@
       }
       .name { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
       .bar { position: relative; height: 5px; margin-top: 10px; border-radius: 99px; background: var(--track); overflow: hidden; }
-      .fill {
-        position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 99px;
-        background: linear-gradient(90deg, var(--claude), var(--gemini-b) 55%, var(--gemini-a));
-        transition: width 0.2s linear;
-      }
+      .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--claude), var(--gemini-b) 55%, var(--gemini-a)); transition: width 0.2s linear; }
       .bar.indeterminate .fill { width: 35%; animation: slide 1.2s ease-in-out infinite; }
-      .bar.paused .fill { background: #b8b8bd; }
+      .bar.paused .fill { background: var(--faint); }
       @keyframes slide { from { left: -35%; } to { left: 100%; } }
       .meta { margin-top: 6px; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .meta.done { color: var(--ok); }
@@ -149,13 +67,8 @@
       .actions:empty { display: none; }
       .empty { margin-top: 32px; text-align: center; color: var(--muted); }
 
-      /* nastavenia */
-      .agent { display: flex; align-items: center; gap: 9px; padding: 8px 8px 8px 10px; }
-      .dot { flex: none; width: 10px; height: 10px; border-radius: 99px; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.1); }
-      .claude { background: var(--claude); }
-      .gemini { background: linear-gradient(135deg, var(--gemini-a), var(--gemini-b)); }
-      .chatgpt { background: var(--chatgpt); }
-      .grok { background: var(--grok); }
+      .agent { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; }
+      .dot { flex: none; width: 18px; height: 18px; }
       .agent .label { flex: 1; min-width: 0; }
       .agent .label b { display: block; font-weight: 600; }
       .tag { color: var(--muted); font-size: 11px; font-weight: 500; }
@@ -165,7 +78,7 @@
   </head>
   <body>
     <header>
-      <div class="tabs" role="tablist">
+      <div class="tabs segmented" role="tablist">
         <button type="button" role="tab" data-tab="downloads">Sťahovanie</button>
         <button type="button" role="tab" data-tab="settings">Nastavenia</button>
       </div>
@@ -192,8 +105,10 @@
       <button type="button" class="btn wide" id="cleardata">Vymazať údaje prehliadača…</button>
     </section>
 
+    <script src="glyphs.js"></script>
     <script>
       const api = window.agenti;
+      if (new URLSearchParams(location.search).get("glass") === "1") document.documentElement.classList.add("native-glass");
       const tabs = document.querySelectorAll("[data-tab]");
       let current = "downloads";
 
@@ -246,6 +161,7 @@
       }
       function buildRow(d) {
         const li = document.createElement("li");
+        li.className = "card";
         li.innerHTML = '<div class="top"><div class="icon"></div><div class="name"></div></div><div class="bar"><div class="fill"></div></div><div class="meta"></div><div class="actions"></div>';
         li.querySelector(".icon").textContent = ext(d.filename);
         li.querySelector(".name").textContent = d.filename;
@@ -325,9 +241,10 @@
           const agent = state.agents.find((a) => a.id === id);
           if (!agent) return;
           const li = document.createElement("li");
-          li.className = "agent";
+          li.className = "agent card";
           const dot = document.createElement("span");
-          dot.className = "dot " + agent.id;
+          dot.className = "dot";
+          dot.innerHTML = AgentGlyph(agent.id);
           const label = document.createElement("span");
           label.className = "label";
           const name = document.createElement("b");
