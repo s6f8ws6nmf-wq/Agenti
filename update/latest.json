@@ -1,22 +1,21 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "date": "2026-12-04",
   "notes": [
-    "Sťahovanie a Nastavenia sú bočný stĺpec v okne, nie samostatné okná",
-    "Panel sa sám ukáže len pri sťahovaní; skryješ ho cez ×, Esc alebo ⌘⇧S",
-    "Bledá ikona"
+    "Jednotný dizajn: panel, okno aj ikona v jednom svetlom sklenenom štýle",
+    "Sťahovanie a Nastavenia sú bočný stĺpec; sám sa ukáže len pri sťahovaní"
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.2.0/app.asar",
-      "sha256": "227496f03ecd1a1596fbf09f9c2c109775dbc692b1f155a3063690483ec89817",
-      "size": 228384
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.2.1/app.asar",
+      "sha256": "f5dd17233799281d2414737fac930efd5056b114eeb04571fb3b7a9aeb1a032e",
+      "size": 229992
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.2.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.2.1/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }

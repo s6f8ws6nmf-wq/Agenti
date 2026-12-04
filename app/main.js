@@ -340,7 +340,7 @@ function attachSiteBehavior(contents) {
         height: 760,
         show: false,
         autoHideMenuBar: true,
-        backgroundColor: "#f3efe6",
+        backgroundColor: "#f6f5f3",
         webPreferences: {
           preload: SITE_PRELOAD,
           nodeIntegration: false,
@@ -527,7 +527,7 @@ function createMain() {
     minHeight: 520,
     show: false,
     title: agentById(activeId).name,
-    backgroundColor: "#f3efe6",
+    backgroundColor: "#f6f5f3",
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
   };
   if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
@@ -537,7 +537,7 @@ function createMain() {
   mainWindow = new BrowserWindow(options);
 
   siteView = new WebContentsView({ webPreferences: SITE_PREFERENCES });
-  siteView.setBackgroundColor("#f3efe6");
+  siteView.setBackgroundColor("#f6f5f3");
   mainWindow.contentView.addChildView(siteView);
   attachSiteBehavior(siteView.webContents);
 
@@ -549,7 +549,7 @@ function createMain() {
       sandbox: true,
     },
   });
-  panelView.setBackgroundColor("#f3efe6");
+  panelView.setBackgroundColor("#f6f5f3");
   panelView.webContents.loadFile(path.join(__dirname, "panel.html"));
   panelView.webContents.on("will-navigate", (event) => event.preventDefault());
   panelView.webContents.setWindowOpenHandler(() => ({ action: "deny" }));

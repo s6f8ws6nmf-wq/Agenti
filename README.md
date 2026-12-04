@@ -19,6 +19,11 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
    xattr -cr "/Applications/Agenti (Apple Silicon).app"
    ```
 
+## Novinky v 1.2.1
+
+- **Jednotný dizajn** – bočný panel, okno aj ikona v jednom svetlom sklenenom štýle
+  (bledé pozadie, farby agentov, biele sklenené karty, systémové písmo macOS).
+
 ## Novinky v 1.2.0
 
 - **Sťahovanie a Nastavenia sú bočný stĺpec** v okne Agenti, nie samostatné okná.
