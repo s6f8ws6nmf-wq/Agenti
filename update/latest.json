@@ -1,23 +1,20 @@
 {
-  "version": "1.1.0",
+  "version": "1.1.1",
   "date": "2026-12-04",
   "notes": [
-    "Prihlásenie do účtu Google funguje – Gemini sa dá používať",
-    "Automatické aktualizácie (menu Agenti → Skontrolovať aktualizácie…)",
-    "Bezpečnejší prehliadač: len zabezpečené stránky, povolenia mikrofónu sa pýtajú",
-    "Nová ikona v štýle macOS Big Sur so skleneným efektom"
+    "Okno Nastavenia sa dá zavrieť (tlačidlo Hotovo, Esc alebo ⌘W)"
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.1.0/app.asar",
-      "sha256": "20b771fe4f8d167ae01617f3dd5cdf5ed06376025bd6fc03bb31e409351a71be",
-      "size": 58311
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.1.1/app.asar",
+      "sha256": "5ce726b8e88113267995498e4919dbd6f4a4fe3306c4269c136a8f984716447d",
+      "size": 59391
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.1.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.1.1/electron.icns",
       "sha256": "cd50043f85b1555c3d38db58d8d7dede9d056ec2dd521dc095fa85c3a979f157",
       "size": 960801
     }

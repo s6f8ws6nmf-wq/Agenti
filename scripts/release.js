@@ -2,6 +2,10 @@
 // Vydanie novej verzie Agenti.
 //
 //   node scripts/release.js "/cesta/k/Agenti" --notes "Čo je nové" --notes "Ďalšia novinka"
+//   node scripts/release.js --patch-only --notes "Oprava"
+//
+// --patch-only: vydá len automatickú aktualizáciu (pár desiatok kB), bez nových
+// ZIPov/DMG – šetrí úložisko Git LFS. Odkaz na celú appku zostane na poslednom DMG.
 //
 // "/cesta/k/Agenti" je priečinok s oboma .app (napr. rozbalený ZIP poslednej verzie).
 // Skript:
@@ -24,10 +28,11 @@ const RAW = `https://raw.githubusercontent.com/${REPO}/main`;
 const ROOT = path.resolve(__dirname, "..");
 
 const args = process.argv.slice(2);
+const patchOnly = args.includes("--patch-only");
 const dir = args[0] && !args[0].startsWith("--") ? path.resolve(args[0]) : null;
 const notes = [];
 for (let i = 0; i < args.length; i += 1) if (args[i] === "--notes") notes.push(args[i + 1]);
-if (!dir) {
+if (!dir && !patchOnly) {
   console.error('Použitie: node scripts/release.js "/cesta/k/Agenti" --notes "Čo je nové"');
   process.exit(1);
 }
@@ -46,8 +51,8 @@ const headerHash = sha256(asar.subarray(16, 16 + headerLen).toString());
 const icon = fs.readFileSync(path.join(ROOT, "assets", "icon", "AppIcon.icns"));
 
 // 2) .app balíky
-const apps = fs.readdirSync(dir).filter((n) => n.endsWith(".app"));
-if (!apps.length) throw new Error(`V ${dir} nie je žiadna .app`);
+const apps = patchOnly ? [] : fs.readdirSync(dir).filter((n) => n.endsWith(".app"));
+if (!patchOnly && !apps.length) throw new Error(`V ${dir} nie je žiadna .app`);
 for (const name of apps) {
   const contents = path.join(dir, name, "Contents");
   fs.writeFileSync(path.join(contents, "Resources", "app.asar"), asar);
@@ -66,9 +71,14 @@ for (const name of apps) {
 // 3) ZIPy na stiahnutie (každá architektúra zvlášť, aby boli menšie)
 const downloads = path.join(ROOT, "download");
 fs.mkdirSync(downloads, { recursive: true });
-const full = {};
-const parent = path.dirname(dir);
-const base = path.basename(dir);
+let full = {};
+if (patchOnly) {
+  try {
+    full = JSON.parse(fs.readFileSync(path.join(ROOT, "update", "latest.json"), "utf8")).full || {};
+  } catch {}
+}
+const parent = dir ? path.dirname(dir) : "";
+const base = dir ? path.basename(dir) : "";
 for (const name of apps) {
   const arch = /Intel/i.test(name) ? "x64" : "arm64";
   const label = arch === "x64" ? "Intel" : "AppleSilicon";

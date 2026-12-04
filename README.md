@@ -19,6 +19,11 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
    xattr -cr "/Applications/Agenti (Apple Silicon).app"
    ```
 
+## Novinky v 1.1.1
+
+- Okno **Nastavenia** sa dá zavrieť – tlačidlo **Hotovo**, Esc alebo ⌘W.
+  (Príde automatickou aktualizáciou; DMG zostáva vo verzii 1.1.0.)
+
 ## Novinky v 1.1.0
 
 - **Prihlásenie do Google funguje** – Gemini sa dá používať. Na prihlasovacích stránkach Google

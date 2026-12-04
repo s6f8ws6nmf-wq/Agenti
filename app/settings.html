@@ -48,6 +48,8 @@
         font: 600 13px/1 ui-sans-serif, system-ui, sans-serif;
         cursor: pointer;
       }
+      .footer { display: flex; justify-content: flex-end; margin-top: 18px; }
+      button.primary { background: var(--ink); border-color: var(--ink); color: var(--accent-fg); padding: 0 18px; }
       button:disabled { opacity: 0.35; cursor: default; }
       .dot {
         width: 8px;
@@ -65,6 +67,7 @@
       <h1>Poradie</h1>
       <p>Prvý agent je preferovaný. Ten sa načíta pri ďalšom otvorení. Položky v menu Agenti idú v tomto poradí.</p>
       <ol id="list"></ol>
+      <div class="footer"><button type="button" id="done" class="primary">Hotovo</button></div>
     </main>
     <script>
       const list = document.getElementById("list");
@@ -105,6 +108,10 @@
         });
       }
 
+      document.getElementById("done").addEventListener("click", () => window.agenti.close());
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" || ((e.metaKey || e.ctrlKey) && e.key === "w")) window.agenti.close();
+      });
       window.agenti.getState().then(render);
       window.agenti.onState(render);
     </script>

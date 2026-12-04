@@ -555,15 +555,17 @@ function createSettings() {
   }
   settingsWindow = new BrowserWindow({
     width: 420,
-    height: 460,
+    height: 500,
     resizable: false,
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
     title: "Nastavenia",
     backgroundColor: "#f3efe6",
-    parent: mainWindow ?? undefined,
-    modal: Boolean(mainWindow),
+    // Nie modal: na macOS by z neho bol „sheet“ bez zatváracieho tlačidla.
+    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+    modal: false,
+    closable: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       nodeIntegration: false,
@@ -687,6 +689,11 @@ function buildMenu() {
 }
 
 ipcMain.handle("state:get", () => snapshot());
+
+ipcMain.handle("window:close", (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win && (win === settingsWindow || win === downloadsWindow)) win.close();
+});
 
 ipcMain.handle("agent:select", (_event, id) => {
   if (!AGENT_IDS.includes(id)) return snapshot();

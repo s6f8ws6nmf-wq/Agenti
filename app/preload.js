@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld("agenti", {
     const listener = (_event, state) => callback(state);
     ipcRenderer.on("state", listener);
   },
+  close: () => ipcRenderer.invoke("window:close"),
   getDownloads: () => ipcRenderer.invoke("downloads:get"),
   downloadAction: (id, action) => ipcRenderer.invoke("downloads:action", { id, action }),
   onDownloads: (callback) => {
