@@ -19,6 +19,10 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
    xattr -cr "/Applications/Agenti (Apple Silicon).app"
    ```
 
+## Novinky v 1.4.1
+
+- Stránka agenta vyplní celé okno – bez zaoblených rohov a okrajov.
+
 ## Novinky v 1.4.0
 
 - **Tmavý režim je predvolený.** Vzhľad si vyberieš v Nastaveniach alebo v menu
@@ -27,7 +31,7 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
 ## Novinky v 1.3.0
 
 - **Celá aplikácia v sklenenom dizajne** – natívne sklo macOS pod celým oknom, bez klasického
-  titulkového pruhu; stránka agenta je zaoblená karta „plávajúca“ na skle. Podporuje svetlý aj tmavý režim.
+  titulkového pruhu. Podporuje svetlý aj tmavý režim.
 - **Panel nástrojov hore**: späť / dopredu / znova načítať, prepínač agentov so symbolmi z ikony,
   a vpravo tlačidlá **Sťahovanie** (s krúžkom priebehu), **Nastavenia** a **Bočný panel**.
 - Pásik načítavania stránky vo farbách agentov.

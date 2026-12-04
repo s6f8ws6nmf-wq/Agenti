@@ -23,7 +23,6 @@ let panelOpen = false;
 let panelTab = "downloads";
 const PANEL_WIDTH = 340;
 const TOOLBAR_HEIGHT = 52;
-const GAP = 8; // okraj okolo stránky – stránka „pláva“ na skle
 const IS_MAC = process.platform === "darwin";
 const UI_QUERY = { glass: IS_MAC ? "1" : "0", traffic: IS_MAC ? "1" : "0" };
 let order = AGENT_IDS.slice();
@@ -525,11 +524,9 @@ function layout() {
   const { width, height } = mainWindow.getContentBounds();
   const top = TOOLBAR_HEIGHT;
   const panelWidth = panelOpen ? Math.min(PANEL_WIDTH, Math.max(0, width - 420)) : 0;
-  const siteRight = panelOpen ? width - panelWidth : width - GAP;
   if (toolbarView) toolbarView.setBounds({ x: 0, y: 0, width, height: top });
-  if (siteView) {
-    siteView.setBounds({ x: GAP, y: top, width: Math.max(0, siteRight - GAP), height: Math.max(0, height - top - GAP) });
-  }
+  // stránka vyplní celé okno pod panelom nástrojov (bez okrajov a zaoblenia)
+  if (siteView) siteView.setBounds({ x: 0, y: top, width: Math.max(0, width - panelWidth), height: Math.max(0, height - top) });
   if (panelView) panelView.setBounds({ x: width - panelWidth, y: top, width: panelWidth, height: Math.max(0, height - top) });
 }
 
@@ -629,9 +626,6 @@ function createMain() {
 
   siteView = new WebContentsView({ webPreferences: SITE_PREFERENCES });
   siteView.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1f1f21" : "#ffffff");
-  try {
-    siteView.setBorderRadius(12);
-  } catch {}
   mainWindow.contentView.addChildView(siteView);
   attachSiteBehavior(siteView.webContents);
   for (const ev of ["did-start-loading", "did-stop-loading", "did-navigate", "did-navigate-in-page"]) {

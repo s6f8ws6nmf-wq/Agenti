@@ -1,21 +1,21 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "date": "2026-12-04",
   "notes": [
-    "Tmavý režim je predvolený",
-    "Vzhľad si vyberieš v Nastaveniach alebo v menu Agenti → Vzhľad: Systémový, Svetlý, Tmavý"
+    "Stránka agenta vyplní celé okno – bez zaoblených rohov a okrajov",
+    "Tmavý režim je predvolený; vzhľad zmeníš v Nastaveniach"
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.4.0/app.asar",
-      "sha256": "d5c31a82131838d83eb48080bb31db45f7c17bba53c3ae25133c5aa9822ca93a",
-      "size": 246672
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.4.1/app.asar",
+      "sha256": "ae191934951f33706a03fdd0104b1d9a01354ad444f6fc9b4af38fc76992af84",
+      "size": 246545
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.4.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.4.1/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }
