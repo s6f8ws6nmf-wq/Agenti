@@ -1,22 +1,23 @@
 {
-  "version": "1.1.1",
+  "version": "1.1.2",
   "date": "2026-12-04",
   "notes": [
+    "Nová ikona: Claude, Gemini, ChatGPT a Grok na sklenených dlaždiciach",
     "Okno Nastavenia sa dá zavrieť (tlačidlo Hotovo, Esc alebo ⌘W)"
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.1.1/app.asar",
-      "sha256": "5ce726b8e88113267995498e4919dbd6f4a4fe3306c4269c136a8f984716447d",
-      "size": 59391
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.1.2/app.asar",
+      "sha256": "61b2b4865cf0eef9ae8879212073122791a3a66170e53503849bf055c534d48e",
+      "size": 233180
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.1.1/electron.icns",
-      "sha256": "cd50043f85b1555c3d38db58d8d7dede9d056ec2dd521dc095fa85c3a979f157",
-      "size": 960801
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.1.2/electron.icns",
+      "sha256": "a42eb1c89424accfb4765cc77c826e632584091a836be317ee306191de040670",
+      "size": 1070507
     }
   ],
   "full": {

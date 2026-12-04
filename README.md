@@ -19,6 +19,11 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
    xattr -cr "/Applications/Agenti (Apple Silicon).app"
    ```
 
+## Novinky v 1.1.2
+
+- **Nová ikona** – symboly Claude, Gemini, ChatGPT a Grok na štyroch sklenených dlaždiciach
+  (vlastné zjednodušené kresby, nie oficiálne logá). Príde automatickou aktualizáciou.
+
 ## Novinky v 1.1.1
 
 - Okno **Nastavenia** sa dá zavrieť – tlačidlo **Hotovo**, Esc alebo ⌘W.

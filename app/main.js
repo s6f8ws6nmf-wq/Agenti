@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, ipcMain, shell, session, screen } = require("electron");
+const { app, BrowserWindow, Menu, Notification, ipcMain, nativeImage, shell, session, screen } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const security = require("./security");
@@ -721,6 +721,11 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    // Ikona v Docku hneď po aktualizácii (macOS si ikonu balíka niekedy dlho pamätá)
+    if (app.dock) {
+      const icon = nativeImage.createFromPath(path.join(__dirname, "icon.png"));
+      if (!icon.isEmpty()) app.dock.setIcon(icon);
+    }
     readSettings();
     security.install(store);
     enableDownloads();
