@@ -19,6 +19,13 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
    xattr -cr "/Applications/Agenti (Apple Silicon).app"
    ```
 
+## Novinky v 1.2.0
+
+- **Sťahovanie a Nastavenia sú bočný stĺpec** v okne Agenti, nie samostatné okná.
+  - Pri sťahovaní sa panel otvorí sám, po dokončení zostane 10 sekúnd a skryje sa
+    (ak naň klikneš, zostane otvorený).
+  - Skryť ho môžeš kedykoľvek: ×, Esc alebo ⌘⇧S. Nastavenia ⌘, a Sťahovanie ⌥⌘L ho otvoria/zavrú.
+
 ## Novinky v 1.1.3
 
 - Ikona je bledá – svetlé pozadie a svetlé sklenené dlaždice.
@@ -57,7 +64,7 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
 | `app/security.js` | zabezpečenie prehliadača, povolenia, identita pre prihlásenie Google |
 | `app/site-preload.js` | úprava stránky prihlásenia Google |
 | `app/updater.js` | automatické aktualizácie |
-| `app/downloads.html`, `app/settings.html` | okná Sťahovanie a Nastavenia |
+| `app/panel.html` | bočný panel so záložkami Sťahovanie a Nastavenia |
 | `assets/icon/` | ikona (`icon.html` je zdroj, `AppIcon.icns` hotová ikona) |
 | `scripts/release.js` | vydanie novej verzie |
 | `update/latest.json` | manifest, podľa ktorého sa aplikácie aktualizujú |

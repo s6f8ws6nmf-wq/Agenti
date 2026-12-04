@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, ipcMain, nativeImage, shell, session, screen } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, Notification, ipcMain, nativeImage, shell, session, screen } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const security = require("./security");
@@ -16,7 +16,11 @@ const AGENTS = [
 const AGENT_IDS = AGENTS.map((agent) => agent.id);
 
 let mainWindow = null;
-let settingsWindow = null;
+let siteView = null; // stránka agenta (ľavá časť okna)
+let panelView = null; // bočný stĺpec Sťahovanie / Nastavenia (pravá časť)
+let panelOpen = false;
+let panelTab = "downloads";
+const PANEL_WIDTH = 340;
 let order = AGENT_IDS.slice();
 let activeId = AGENT_IDS[0];
 
@@ -78,11 +82,17 @@ function snapshot() {
   return { order, activeId, agents: AGENTS };
 }
 
+function sendPanel(channel, value) {
+  if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send(channel, value);
+}
+
 function broadcast() {
-  if (settingsWindow && !settingsWindow.isDestroyed()) {
-    settingsWindow.webContents.send("state", snapshot());
-  }
+  sendPanel("state", snapshot());
   buildMenu();
+}
+
+function siteContents() {
+  return siteView && !siteView.webContents.isDestroyed() ? siteView.webContents : null;
 }
 
 function showAgent(id) {
@@ -90,7 +100,7 @@ function showAgent(id) {
   activeId = agent.id;
   if (!mainWindow || mainWindow.isDestroyed()) createMain();
   mainWindow.setTitle(agent.name);
-  mainWindow.loadURL(agent.url);
+  siteView.webContents.loadURL(agent.url);
   broadcast();
 }
 
@@ -125,12 +135,12 @@ function uniqueDownloadPath(filename) {
 
 // ---------- Sťahovanie ----------
 
-let downloadsWindow = null;
 const downloads = new Map();
 let downloadSeq = 0;
 let pushTimer = null;
 let autoCloseTimer = null;
-let downloadsTouched = false;
+let panelOpenedByDownload = false;
+let panelTouched = false;
 
 const reservedPaths = new Set();
 
@@ -178,9 +188,7 @@ function pushDownloads(immediate) {
   const send = () => {
     pushTimer = null;
     updateDockProgress();
-    if (downloadsWindow && !downloadsWindow.isDestroyed()) {
-      downloadsWindow.webContents.send("downloads", downloadsSnapshot());
-    }
+    sendPanel("downloads", downloadsSnapshot());
   };
   if (immediate) {
     clearTimeout(pushTimer);
@@ -190,85 +198,22 @@ function pushDownloads(immediate) {
   }
 }
 
-function positionDownloadsWindow() {
-  const width = 440;
-  const height = 360;
-  let area = screen.getPrimaryDisplay().workArea;
-  let x = area.x + area.width - width - 24;
-  let y = area.y + 24;
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    const b = mainWindow.getBounds();
-    area = screen.getDisplayMatching(b).workArea;
-    x = Math.min(b.x + b.width - width - 16, area.x + area.width - width);
-    y = Math.max(b.y + 64, area.y);
-  }
-  return { x: Math.round(x), y: Math.round(y), width, height };
-}
-
-function showDownloadsWindow(focus) {
-  clearTimeout(autoCloseTimer);
-  if (downloadsWindow && !downloadsWindow.isDestroyed()) {
-    if (focus) downloadsWindow.show();
-    else if (!downloadsWindow.isVisible()) downloadsWindow.showInactive();
-    pushDownloads(true);
-    return;
-  }
-  downloadsTouched = Boolean(focus);
-  downloadsWindow = new BrowserWindow({
-    ...positionDownloadsWindow(),
-    minWidth: 360,
-    minHeight: 200,
-    show: false,
-    title: "Sťahovanie",
-    minimizable: false,
-    fullscreenable: false,
-    backgroundColor: "#f3efe6",
-    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
-    webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
-      nodeIntegration: false,
-      contextIsolation: true,
-      sandbox: true,
-    },
-  });
-  downloadsWindow.setMenuBarVisibility(false);
-  downloadsWindow.loadFile(path.join(__dirname, "downloads.html"));
-  downloadsWindow.once("ready-to-show", () => {
-    if (!downloadsWindow || downloadsWindow.isDestroyed()) return;
-    if (focus) downloadsWindow.show();
-    else downloadsWindow.showInactive();
-    pushDownloads(true);
-  });
-  downloadsWindow.on("focus", () => {
-    downloadsTouched = true;
-    clearTimeout(autoCloseTimer);
-  });
-  downloadsWindow.on("closed", () => {
-    downloadsWindow = null;
-  });
-}
-
 function scheduleAutoClose() {
   clearTimeout(autoCloseTimer);
   const busy = Array.from(downloads.values()).some((d) => isActiveState(d.state));
-  const failed = Array.from(downloads.values()).some(
-    (d) => d.state === "interrupted" && !d.seen,
-  );
-  if (busy || failed || downloadsTouched) return;
+  const failed = Array.from(downloads.values()).some((d) => d.state === "interrupted" && !d.seen);
+  // panel sám zatvoríme len ak ho otvorilo sťahovanie a používateľ s ním nerobil
+  if (busy || failed || !panelOpenedByDownload || panelTouched) return;
   autoCloseTimer = setTimeout(() => {
-    if (downloadsWindow && !downloadsWindow.isDestroyed() && !downloadsWindow.isFocused()) {
-      downloadsWindow.close();
-    }
-  }, 6000);
+    if (panelOpen && panelTab === "downloads" && panelOpenedByDownload && !panelTouched) closePanel();
+  }, 10000);
 }
 
 function isHelperWindow(win) {
   return (
     win &&
     !win.isDestroyed() &&
-    win !== mainWindow &&
-    win !== settingsWindow &&
-    win !== downloadsWindow
+    win !== mainWindow
   );
 }
 
@@ -309,7 +254,13 @@ function enableDownloads() {
       seen: false,
     };
     downloads.set(entry.id, entry);
-    showDownloadsWindow(false);
+    if (!panelOpen) {
+      openPanel("downloads");
+      panelOpenedByDownload = true;
+      panelTouched = false;
+    } else if (panelTab !== "downloads") {
+      setPanelTab("downloads");
+    }
     pushDownloads(true);
 
     item.on("updated", (_e, state) => {
@@ -345,7 +296,7 @@ function enableDownloads() {
         });
         note.on("click", () => {
           if (state === "completed") shell.showItemInFolder(savePath);
-          else showDownloadsWindow(true);
+          else openPanel("downloads", { focus: true });
         });
         note.show();
       }
@@ -504,9 +455,70 @@ function scheduleSave() {
   saveTimer = setTimeout(saveWindowState, 200);
 }
 
+const SITE_PREFERENCES = {
+  preload: SITE_PRELOAD,
+  nodeIntegration: false,
+  contextIsolation: true,
+  sandbox: true,
+  webSecurity: true,
+  safeDialogs: true,
+  spellcheck: true,
+};
+
+function layout() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const { width, height } = mainWindow.getContentBounds();
+  const panelWidth = panelOpen ? Math.min(PANEL_WIDTH, Math.max(0, width - 420)) : 0;
+  if (siteView) siteView.setBounds({ x: 0, y: 0, width: width - panelWidth, height });
+  if (panelView) panelView.setBounds({ x: width - panelWidth, y: 0, width: panelWidth, height });
+}
+
+function setPanelTab(tab) {
+  panelTab = tab === "settings" ? "settings" : "downloads";
+  sendPanel("panel:tab", panelTab);
+  buildMenu();
+}
+
+function openPanel(tab, options = {}) {
+  if (!mainWindow || mainWindow.isDestroyed()) createMain();
+  clearTimeout(autoCloseTimer);
+  panelOpenedByDownload = false;
+  panelTouched = Boolean(options.focus);
+  setPanelTab(tab);
+  if (!panelOpen) {
+    panelOpen = true;
+    mainWindow.contentView.addChildView(panelView);
+    layout();
+  }
+  pushDownloads(true);
+  sendPanel("state", snapshot());
+  if (options.focus) panelView.webContents.focus();
+  buildMenu();
+}
+
+function closePanel() {
+  clearTimeout(autoCloseTimer);
+  if (!panelOpen) return;
+  panelOpen = false;
+  panelOpenedByDownload = false;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.contentView.removeChildView(panelView);
+    layout();
+    const site = siteContents();
+    if (site) site.focus();
+  }
+  buildMenu();
+}
+
+function togglePanel(tab) {
+  if (panelOpen && panelTab === tab) closePanel();
+  else openPanel(tab, { focus: true });
+}
+
 function createMain() {
   readSettings();
   activeId = order[0];
+  panelOpen = false;
   const saved = placeOnScreen(readWindowState());
   const options = {
     width: saved.width,
@@ -516,56 +528,20 @@ function createMain() {
     show: false,
     title: agentById(activeId).name,
     backgroundColor: "#f3efe6",
-    webPreferences: {
-      preload: SITE_PRELOAD,
-      nodeIntegration: false,
-      contextIsolation: true,
-      sandbox: true,
-      webSecurity: true,
-      safeDialogs: true,
-      spellcheck: true,
-    },
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
   };
   if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
     options.x = saved.x;
     options.y = saved.y;
   }
   mainWindow = new BrowserWindow(options);
-  attachSiteBehavior(mainWindow.webContents);
-  mainWindow.on("resize", scheduleSave);
-  mainWindow.on("move", scheduleSave);
-  mainWindow.on("close", () => {
-    clearTimeout(saveTimer);
-    saveWindowState();
-  });
-  mainWindow.once("ready-to-show", () => {
-    if (saved.maximized) mainWindow.maximize();
-    mainWindow.show();
-  });
-  mainWindow.loadURL(agentById(activeId).url);
-  mainWindow.on("closed", () => {
-    mainWindow = null;
-  });
-}
 
-function createSettings() {
-  if (settingsWindow && !settingsWindow.isDestroyed()) {
-    settingsWindow.focus();
-    return;
-  }
-  settingsWindow = new BrowserWindow({
-    width: 420,
-    height: 500,
-    resizable: false,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    title: "Nastavenia",
-    backgroundColor: "#f3efe6",
-    // Nie modal: na macOS by z neho bol „sheet“ bez zatváracieho tlačidla.
-    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
-    modal: false,
-    closable: true,
+  siteView = new WebContentsView({ webPreferences: SITE_PREFERENCES });
+  siteView.setBackgroundColor("#f3efe6");
+  mainWindow.contentView.addChildView(siteView);
+  attachSiteBehavior(siteView.webContents);
+
+  panelView = new WebContentsView({
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       nodeIntegration: false,
@@ -573,10 +549,48 @@ function createSettings() {
       sandbox: true,
     },
   });
-  settingsWindow.setMenuBarVisibility(false);
-  settingsWindow.loadFile(path.join(__dirname, "settings.html"));
-  settingsWindow.on("closed", () => {
-    settingsWindow = null;
+  panelView.setBackgroundColor("#f3efe6");
+  panelView.webContents.loadFile(path.join(__dirname, "panel.html"));
+  panelView.webContents.on("will-navigate", (event) => event.preventDefault());
+  panelView.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  panelView.webContents.on("focus", () => {
+    panelTouched = true;
+    clearTimeout(autoCloseTimer);
+  });
+
+  layout();
+  mainWindow.on("resize", () => {
+    layout();
+    scheduleSave();
+  });
+  mainWindow.on("move", scheduleSave);
+  mainWindow.on("close", () => {
+    clearTimeout(saveTimer);
+    saveWindowState();
+  });
+
+  let shown = false;
+  const reveal = () => {
+    if (shown || !mainWindow || mainWindow.isDestroyed()) return;
+    shown = true;
+    if (saved.maximized) mainWindow.maximize();
+    mainWindow.show();
+    layout();
+    siteView.webContents.focus();
+  };
+  siteView.webContents.once("dom-ready", reveal);
+  setTimeout(reveal, 3000);
+  mainWindow.on("focus", () => {
+    const site = siteContents();
+    if (site && !(panelOpen && panelView.webContents.isFocused())) site.focus();
+  });
+
+  siteView.webContents.loadURL(agentById(activeId).url);
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+    siteView = null;
+    panelView = null;
+    panelOpen = false;
   });
 }
 
@@ -611,9 +625,11 @@ function buildMenu() {
         ...agentItems,
         { type: "separator" },
         {
-          label: "Nastavenia…",
+          label: "Nastavenia",
           accelerator: "CmdOrCtrl+,",
-          click: () => createSettings(),
+          type: "checkbox",
+          checked: panelOpen && panelTab === "settings",
+          click: () => togglePanel("settings"),
         },
         {
           label: "Skontrolovať aktualizácie…",
@@ -652,27 +668,36 @@ function buildMenu() {
         {
           label: "Znova načítať",
           accelerator: "CmdOrCtrl+R",
-          click: () => mainWindow?.webContents.reload(),
+          click: () => siteContents()?.reload(),
         },
         {
           label: "Späť",
           accelerator: "CmdOrCtrl+[",
           click: () => {
-            if (mainWindow?.webContents.canGoBack()) mainWindow.webContents.goBack();
+            const site = siteContents();
+            if (site?.navigationHistory.canGoBack()) site.navigationHistory.goBack();
           },
         },
         {
           label: "Dopredu",
           accelerator: "CmdOrCtrl+]",
           click: () => {
-            if (mainWindow?.webContents.canGoForward()) mainWindow.webContents.goForward();
+            const site = siteContents();
+            if (site?.navigationHistory.canGoForward()) site.navigationHistory.goForward();
           },
         },
         { type: "separator" },
         {
-          label: "Sťahovanie…",
+          label: "Sťahovanie",
           accelerator: "Alt+CmdOrCtrl+L",
-          click: () => showDownloadsWindow(true),
+          type: "checkbox",
+          checked: panelOpen && panelTab === "downloads",
+          click: () => togglePanel("downloads"),
+        },
+        {
+          label: panelOpen ? "Skryť bočný panel" : "Zobraziť bočný panel",
+          accelerator: "CmdOrCtrl+Shift+S",
+          click: () => (panelOpen ? closePanel() : openPanel(panelTab, { focus: true })),
         },
         {
           label: "Stiahnuté súbory",
@@ -690,9 +715,24 @@ function buildMenu() {
 
 ipcMain.handle("state:get", () => snapshot());
 
-ipcMain.handle("window:close", (event) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
-  if (win && (win === settingsWindow || win === downloadsWindow)) win.close();
+const fromPanel = (event) => panelView && event.sender === panelView.webContents;
+
+ipcMain.handle("panel:close", (event) => {
+  if (fromPanel(event)) closePanel();
+});
+ipcMain.handle("panel:get-tab", () => panelTab);
+ipcMain.handle("panel:set-tab", (event, tab) => {
+  if (!fromPanel(event)) return;
+  panelTouched = true;
+  setPanelTab(tab);
+});
+ipcMain.handle("app:info", () => ({ version: app.getVersion(), electron: process.versions.electron }));
+ipcMain.handle("app:check-updates", (event) => {
+  if (fromPanel(event)) updater.check(true);
+});
+ipcMain.handle("app:clear-data", async (event) => {
+  if (!fromPanel(event)) return;
+  if (await security.clearBrowsingData(mainWindow || undefined, store)) showAgent(activeId);
 });
 
 ipcMain.handle("agent:select", (_event, id) => {
