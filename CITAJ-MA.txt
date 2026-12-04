@@ -6,6 +6,13 @@ s názvom súboru, ukazovateľom priebehu, veľkosťou, rýchlosťou a zostávaj
 Priebeh vidíš aj na ikone v Docku. Okno Sťahovanie otvoríš aj v menu Okno → Sťahovanie… (⌥⌘L).
 macOS Big Sur (11) a novšie, Intel aj Apple Silicon.
 
+Aktualizácie: Agenti si sám overuje novú verziu (pri štarte a každých 6 hodín)
+a nainštaluje ju jedným klikom. Ručne: menu Agenti → Skontrolovať aktualizácie…
+Aby to fungovalo, aplikácia musí byť v priečinku Aplikácie.
+
+Google (Gemini): prihlásenie do účtu Google funguje priamo v aplikácii.
+Odhlásenie zo všetkých účtov: menu Agenti → Vymazať údaje prehliadača…
+
 Stránku zmeníš v menu Agenti (Claude, Grok, ChatGPT, Gemini).
 Preferovaného agenta zmeníš v menu Agenti → Nastavenia. Prvý v zozname sa načíta pri ďalšom otvorení.
 Priečinok so súbormi otvoríš v menu Okno → Stiahnuté súbory.

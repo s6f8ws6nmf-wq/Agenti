@@ -1,5 +1,7 @@
 # Agenti
 
+<img src="assets/icon/icon-1024.png" width="128" align="right" alt="Ikona Agenti">
+
 Jedno okno pre Claude, Grok, ChatGPT a Gemini. Prepínanie je v menu **Agenti**.
 macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37.
 
@@ -7,11 +9,11 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
 
 Vyber verziu podľa svojho Macu ( → O tomto Macu → Čip/Procesor):
 
-- **Apple Silicon (M1, M2, M3, M4…)**: [Agenti-1.0.4-AppleSilicon.zip](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.0.4-AppleSilicon.zip)
-- **Intel**: [Agenti-1.0.4-Intel.zip](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.0.4-Intel.zip)
+- **Apple Silicon (M1, M2, M3, M4…)**: [Agenti-1.1.0-AppleSilicon.zip](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-AppleSilicon.zip)
+- **Intel**: [Agenti-1.1.0-Intel.zip](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-Intel.zip)
 
 1. Rozbaľ ZIP dvojklikom.
-2. Dvojklik na **Otvor Agenti.command** (vyberie správnu verziu pre tvoj Mac), alebo pretiahni appku do Aplikácií.
+2. Pretiahni appku do priečinka **Aplikácie** (inak sa nebude vedieť sama aktualizovať).
 3. Prvýkrát: pravý klik → Otvoriť → Otvoriť.
 4. Ak macOS hlási, že je aplikácia poškodená:
 
@@ -19,27 +21,46 @@ Vyber verziu podľa svojho Macu ( → O tomto Macu → Čip/Procesor):
    xattr -cr "/Applications/Agenti (Apple Silicon).app"
    ```
 
-## Novinky v 1.0.4 – sťahovanie súborov
+## Novinky v 1.1.0
 
-- Pri sťahovaní z chatu sa už neotvára prázdne okno.
-- Nové okno **Sťahovanie**: názov súboru, ukazovateľ priebehu, veľkosť, rýchlosť a zostávajúci čas;
-  tlačidlá Pozastaviť / Pokračovať / Zrušiť / Otvoriť / Zobraziť vo Finderi.
-- Priebeh a počet sťahovaní aj na ikone v Docku.
-- Menu **Okno → Sťahovanie…** (⌥⌘L).
+- **Prihlásenie do Google funguje** – Gemini sa dá používať. Na prihlasovacích stránkach Google
+  sa Agenti predstaví ako Firefox, takže Google prihlásenie neblokuje.
+- **Automatické aktualizácie** – pri štarte a každých 6 hodín; ručne v menu
+  **Agenti → Skontrolovať aktualizácie…**. Stiahnu sa len zmenené súbory (desiatky kB),
+  overí sa ich SHA-256 a aplikácia sa reštartuje.
+- **Bezpečnejší prehliadač** – len zabezpečené (https) stránky, mikrofón/kamera len po potvrdení,
+  poloha, USB a podobné povolenia sú zakázané, odkazy mimo agentov sa otvárajú v systémovom prehliadači.
+  Odhlásenie zo všetkého: **Agenti → Vymazať údaje prehliadača…**
+- **Nová ikona** v štýle macOS Big Sur so skleneným efektom.
+
+### 1.0.4
+
+- Pri sťahovaní z chatu sa už neotvára prázdne okno; nové okno **Sťahovanie** s priebehom (⌥⌘L).
 
 ## Štruktúra
 
 | Súbor | Čo robí |
 | --- | --- |
 | `app/main.js` | hlavný proces – okno, menu, nastavenia, sťahovanie |
-| `app/preload.js` | most medzi oknami Nastavenia/Sťahovanie a hlavným procesom |
-| `app/downloads.html` | okno Sťahovanie |
-| `app/settings.html` | okno Nastavenia (poradie agentov) |
-| `scripts/pack.sh` | zabalí `app/` do `app.asar` a vloží ho do hotových `.app` balíkov |
+| `app/security.js` | zabezpečenie prehliadača, povolenia, identita pre prihlásenie Google |
+| `app/site-preload.js` | úprava stránky prihlásenia Google |
+| `app/updater.js` | automatické aktualizácie |
+| `app/downloads.html`, `app/settings.html` | okná Sťahovanie a Nastavenia |
+| `assets/icon/` | ikona (`icon.html` je zdroj, `AppIcon.icns` hotová ikona) |
+| `scripts/release.js` | vydanie novej verzie |
+| `update/latest.json` | manifest, podľa ktorého sa aplikácie aktualizujú |
+| `download/` | ZIPy na stiahnutie (Git LFS) |
 
-## Nová verzia
+## Vydanie novej verzie
 
 1. Uprav súbory v `app/` a zvýš `version` v `app/package.json`.
-2. Spusti `scripts/pack.sh "/cesta/k/Agenti"` (priečinok s oboma `.app`, napr. z posledného ZIPu).
-   Skript aktualizuje aj hash `ElectronAsarIntegrity` v `Info.plist` – bez neho by sa appka nespustila.
-3. Zabaľ každú `.app` zvlášť do `download/Agenti-<verzia>-<AppleSilicon|Intel>.zip` (súbory sú v Git LFS) a aktualizuj odkazy vyššie.
+2. Rozbaľ ZIP poslednej verzie (priečinok `Agenti` s oboma `.app`) a spusti:
+
+   ```bash
+   node scripts/release.js "/cesta/k/Agenti" --notes "Čo je nové"
+   ```
+
+3. Commit a push. Nainštalované aplikácie si novú verziu nájdu samy.
+
+Aktualizácia bez sťahovania celej appky funguje, kým sa nemení verzia Electronu.
+Keby sa menila, zvýš v skripte `minElectron` – staršie aplikácie potom ponúknu stiahnutie celého ZIPu.

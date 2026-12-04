@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1024px; height: 1024px; background: transparent; }
+  /* Big Sur šablóna: 1024 plátno, telo 824×824 na pozícii 100,100, zaoblenie ~185, tieň dole */
+  .tile {
+    position: absolute; left: 100px; top: 100px; width: 824px; height: 824px;
+    border-radius: 185px; overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #3a322b 0%, #211c18 55%, #141110 100%);
+    box-shadow: 0 10px 22px rgba(0,0,0,.32), 0 2px 5px rgba(0,0,0,.22);
+  }
+  /* farebné žiary za sklom */
+  .glow { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .85; }
+  .g1 { left: 40px;  top: 250px; width: 300px; height: 300px; background: #e0774c; }
+  .g2 { left: 250px; top: 170px; width: 260px; height: 260px; background: #f3e9d8; opacity:.45; }
+  .g3 { left: 330px; top: 360px; width: 300px; height: 300px; background: #0e8a56; }
+  .g4 { left: 520px; top: 220px; width: 300px; height: 300px; background: #3f78e6; }
+
+  /* matný sklenený panel */
+  .glass {
+    position: absolute; left: 78px; top: 262px; width: 668px; height: 300px;
+    border-radius: 150px;
+    background: linear-gradient(180deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.08) 55%, rgba(255,255,255,.12) 100%);
+    backdrop-filter: blur(28px) saturate(160%);
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,.55),
+      inset 0 -2px 0 rgba(255,255,255,.12),
+      inset 0 0 0 1.5px rgba(255,255,255,.22),
+      0 24px 50px rgba(0,0,0,.35);
+  }
+  /* sklenené guľky */
+  .orb {
+    position: absolute; top: 322px; width: 180px; height: 180px; border-radius: 50%;
+    box-shadow: 0 14px 26px rgba(0,0,0,.38), inset 0 -10px 22px rgba(0,0,0,.28), inset 0 0 0 1.5px rgba(255,255,255,.25);
+  }
+  .orb::before { /* odlesk */
+    content: ""; position: absolute; left: 24%; top: 9%; width: 52%; height: 34%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,255,255,.0));
+    filter: blur(1px);
+  }
+  .orb::after { /* spodný lom svetla */
+    content: ""; position: absolute; left: 18%; bottom: 7%; width: 64%; height: 20%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,255,255,.35), rgba(255,255,255,0));
+  }
+  .o1 { left: 108px; background: radial-gradient(circle at 40% 30%, #f3a27c, #d4704a 55%, #9c4527); }
+  .o2 { left: 262px; background: radial-gradient(circle at 40% 30%, #ffffff, #efe8db 55%, #bdb2a0); }
+  .o3 { left: 416px; background: radial-gradient(circle at 40% 30%, #4fc48c, #0b7a4b 55%, #064a2d); }
+  .o4 { left: 570px; background: radial-gradient(circle at 40% 30%, #8fb2ff, #3b6fd8 55%, #1f43a0); }
+  /* jemné prekrytie guliek, aby sa „dotýkali“ */
+  .o1, .o2, .o3, .o4 { width: 146px; height: 146px; top: 339px; }
+  .o1 { left: 114px; } .o2 { left: 264px; } .o3 { left: 414px; } .o4 { left: 564px; }
+
+  /* lesk celej ikony (sklo) */
+  .sheen {
+    position: absolute; inset: 0; border-radius: 185px; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.04) 38%, rgba(255,255,255,0) 50%);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.28), inset 0 0 0 2px rgba(255,255,255,.07);
+  }
+</style>
+</head>
+<body>
+  <div class="tile">
+    <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div><div class="glow g4"></div>
+    <div class="glass"></div>
+    <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="orb o4"></div>
+    <div class="sheen"></div>
+  </div>
+</body>
+</html>

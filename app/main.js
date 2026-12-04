@@ -1,9 +1,10 @@
 const { app, BrowserWindow, Menu, Notification, ipcMain, shell, session, screen } = require("electron");
 const fs = require("fs");
 const path = require("path");
+const security = require("./security");
+const updater = require("./updater");
 
-const CHROME_UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
+const SITE_PRELOAD = path.join(__dirname, "site-preload.js");
 
 const AGENTS = [
   { id: "claude", name: "Claude", url: "https://claude.ai/" },
@@ -40,20 +41,34 @@ function sanitizeOrder(input) {
   return clean;
 }
 
+let settingsData = {};
+
 function readSettings() {
   try {
-    const parsed = JSON.parse(fs.readFileSync(settingsPath(), "utf8"));
-    order = sanitizeOrder(parsed.order);
+    settingsData = JSON.parse(fs.readFileSync(settingsPath(), "utf8")) || {};
   } catch {
-    order = AGENT_IDS.slice();
+    settingsData = {};
   }
+  order = sanitizeOrder(settingsData.order);
   if (!order.includes(activeId)) activeId = order[0];
 }
 
 function writeSettings() {
+  settingsData.order = order;
   fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
-  fs.writeFileSync(settingsPath(), JSON.stringify({ order }));
+  fs.writeFileSync(settingsPath(), JSON.stringify(settingsData));
 }
+
+// Jednoduché úložisko pre ďalšie nastavenia (povolenia, preskočená verzia)
+const store = {
+  get: (key) => settingsData[key],
+  set: (key, value) => {
+    settingsData[key] = value;
+    try {
+      writeSettings();
+    } catch {}
+  },
+};
 
 function agentById(id) {
   return AGENTS.find((agent) => agent.id === id) ?? AGENTS[0];
@@ -80,12 +95,10 @@ function showAgent(id) {
 }
 
 function openExternal(url) {
-  shell.openExternal(url).catch(() => {});
+  security.openExternalSafe(url);
 }
 
-function isInAppUrl(url) {
-  return url === "about:blank" || url === "" || /^(https?|blob|data):/i.test(url);
-}
+const isInAppUrl = security.isInAppUrl;
 
 function safeFileName(name) {
   const cleaned = String(name || "subor")
@@ -364,7 +377,6 @@ ipcMain.handle("downloads:action", (_event, payload) => {
 });
 
 function attachSiteBehavior(contents) {
-  contents.setUserAgent(CHROME_UA);
   contents.setWindowOpenHandler(({ url }) => {
     if (!isInAppUrl(url)) {
       openExternal(url);
@@ -379,9 +391,12 @@ function attachSiteBehavior(contents) {
         autoHideMenuBar: true,
         backgroundColor: "#f3efe6",
         webPreferences: {
+          preload: SITE_PRELOAD,
           nodeIntegration: false,
           contextIsolation: true,
           sandbox: true,
+          webSecurity: true,
+          safeDialogs: true,
         },
       },
     };
@@ -389,7 +404,8 @@ function attachSiteBehavior(contents) {
   contents.on("will-navigate", (event, url) => {
     if (isInAppUrl(url)) return;
     event.preventDefault();
-    if (/^(mailto|tel):/i.test(url)) openExternal(url);
+    // nezabezpečené http a iné odkazy otvoríme radšej v systémovom prehliadači
+    openExternal(url);
   });
   contents.on("did-create-window", (child) => {
     attachSiteBehavior(child.webContents);
@@ -501,9 +517,13 @@ function createMain() {
     title: agentById(activeId).name,
     backgroundColor: "#f3efe6",
     webPreferences: {
+      preload: SITE_PRELOAD,
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
+      webSecurity: true,
+      safeDialogs: true,
+      spellcheck: true,
     },
   };
   if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
@@ -592,6 +612,17 @@ function buildMenu() {
           label: "Nastavenia…",
           accelerator: "CmdOrCtrl+,",
           click: () => createSettings(),
+        },
+        {
+          label: "Skontrolovať aktualizácie…",
+          click: () => updater.check(true),
+        },
+        {
+          label: "Vymazať údaje prehliadača…",
+          click: async () => {
+            const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+            if (await security.clearBrowsingData(parent, store)) showAgent(activeId);
+          },
         },
         { type: "separator" },
         { role: "hide", label: "Skryť Agenti" },
@@ -683,12 +714,15 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
-    app.userAgentFallback = CHROME_UA;
-    session.defaultSession.setUserAgent(CHROME_UA);
-    enableDownloads();
     readSettings();
+    security.install(store);
+    enableDownloads();
     buildMenu();
     createMain();
+    updater.start({
+      store,
+      getWindow: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null),
+    });
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createMain();
     });
