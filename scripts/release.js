@@ -94,6 +94,7 @@ const manifest = {
   version,
   date: new Date().toISOString().slice(0, 10),
   notes,
+  // Electron 37 (Chromium 138) je posledný s podporou macOS 11 Big Sur – nezvyšovať.
   minElectron: "37.0.0",
   files: [
     { name: "app.asar", url: `${RAW}/update/${version}/app.asar`, sha256: sha256(asar), size: asar.length },

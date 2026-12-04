@@ -62,5 +62,8 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
 3. Commit a push. GitHub Actions zo ZIPov vytvorí `download/Agenti-<verzia>.dmg` (pár minút)
    a nainštalované aplikácie si novú verziu nájdu samy.
 
+**Big Sur:** Agenti beží na Electrone 37 (Chromium 138), čo je posledná verzia, ktorá ešte podporuje
+macOS 11 Big Sur. Electron preto nezvyšuj nad 37, inak by aplikácia na Big Sur prestala fungovať.
+
 Aktualizácia bez sťahovania celej appky funguje, kým sa nemení verzia Electronu.
 Keby sa menila, zvýš v skripte `minElectron` – staršie aplikácie potom ponúknu stiahnutie celého ZIPu.
