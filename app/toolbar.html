@@ -148,9 +148,6 @@
         </svg>
         <span class="badge" id="badge" hidden></span>
       </button>
-      <button type="button" class="icon-btn" id="settings" title="Nastavenia (⌘,)" aria-label="Nastavenia" aria-pressed="false">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.8v2M10 15.2v2M17.2 10h-2M4.8 10h-2M15.1 4.9l-1.4 1.4M6.3 13.7l-1.4 1.4M15.1 15.1l-1.4-1.4M6.3 6.3 4.9 4.9"/></svg>
-      </button>
       <button type="button" class="icon-btn" id="sidebar" title="Bočný panel (⌘⇧S)" aria-label="Bočný panel" aria-pressed="false">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.8" y="4" width="14.4" height="12" rx="2.6"/><path d="M12.4 4v12"/><path class="fillpane" d="M12.4 4h2.2a2.6 2.6 0 0 1 2.6 2.6v6.8a2.6 2.6 0 0 1-2.6 2.6h-2.2z" fill="currentColor" stroke="none" opacity="0"/></svg>
       </button>
@@ -188,7 +185,6 @@
         }
         agentsEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === s.activeId)));
         $("downloads").setAttribute("aria-pressed", String(s.panelOpen && s.panelTab === "downloads"));
-        $("settings").setAttribute("aria-pressed", String(s.panelOpen && s.panelTab === "settings"));
         $("sidebar").setAttribute("aria-pressed", String(Boolean(s.panelOpen)));
         document.querySelector(".fillpane").setAttribute("opacity", s.panelOpen ? "0.35" : "0");
       }
@@ -224,7 +220,6 @@
       $("forward").addEventListener("click", () => api.nav("forward"));
       $("reload").addEventListener("click", () => api.nav("reload"));
       $("downloads").addEventListener("click", () => api.togglePanel("downloads"));
-      $("settings").addEventListener("click", () => api.togglePanel("settings"));
       $("sidebar").addEventListener("click", () => api.togglePanel());
       document.body.addEventListener("dblclick", (e) => {
         if (e.target === document.body || e.target.classList.contains("spacer")) api.zoomWindow();

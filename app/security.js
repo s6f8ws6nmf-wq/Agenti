@@ -1,23 +1,30 @@
 // Zabezpečenie prehliadača a prihlásenie do Google.
 //
-// Google blokuje prihlásenie vo „vstavaných prehliadačoch“ (hláška „Tento
-// prehliadač alebo aplikácia nemusí byť bezpečná“). Rozpozná ich podľa toho, že
-// identifikácia prehliadača nesedí so skutočným prehliadačom. Na stránkach
-// prihlásenia Google sa preto Agenti predstaví ako Firefox (bez Chromium
-// Client Hints), čo Google akceptuje. Všade inde sa predstavuje ako Chrome
-// s rovnakou verziou, akú má vstavaný Chromium.
+// Google odmieta prihlásenie, keď aplikácia predstiera iný prehliadač
+// („Tento prehliadač alebo aplikácia nemusí byť bezpečná“) – či už Chrome
+// alebo Firefox. Prijme však poctivú identitu Electronu (s tokenmi
+// „Agenti/x.y.z … Electron/x.y.z“). Na stránkach prihlásenia Google preto
+// Agenti posiela svoju skutočnú, neupravenú identitu a Client Hints nemení.
+// Všade inde sa predstavuje ako Chrome s rovnakou verziou, akú má vstavaný
+// Chromium (bez tokenu Electron), Client Hints ostávajú pôvodné.
 
 const { app, dialog, session, shell } = require("electron");
+
+// Pôvodná identita Electronu – zachytená skôr, než ju prepíšeme.
+const ELECTRON_UA = app.userAgentFallback;
 
 const CHROME_MAJOR = String(process.versions.chrome || "138").split(".")[0];
 const CHROME_UA =
   `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${CHROME_MAJOR}.0.0.0 Safari/537.36`;
-const FIREFOX_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) Gecko/20100101 Firefox/140.0";
-const CHROME_BRANDS =
-  `"Google Chrome";v="${CHROME_MAJOR}", "Chromium";v="${CHROME_MAJOR}", "Not/A)Brand";v="24"`;
 
 // Stránky, na ktorých prebieha prihlásenie do Google
-const GOOGLE_SIGNIN_HOSTS = new Set(["accounts.google.com", "accounts.youtube.com", "myaccount.google.com"]);
+const GOOGLE_SIGNIN_HOSTS = new Set([
+  "accounts.google.com",
+  "accounts.youtube.com",
+  "myaccount.google.com",
+  "accounts.google.sk",
+  "accounts.google.cz",
+]);
 
 // Stránky, ktoré smú žiadať mikrofón/kameru (diktovanie, hlasový režim)
 const TRUSTED_SITES = [
@@ -55,7 +62,7 @@ function isTrusted(url) {
 }
 
 function userAgentFor(url) {
-  return isGoogleSignIn(url) ? FIREFOX_UA : CHROME_UA;
+  return isGoogleSignIn(url) ? ELECTRON_UA : CHROME_UA;
 }
 
 // Povolené adresy vnútri aplikácie: len zabezpečené https (+ technické blob/data/about).
@@ -66,20 +73,12 @@ function isInAppUrl(url) {
 }
 
 function installHeaderRules(ses) {
-  ses.webRequest.onBeforeSendHeaders((details, callback) => {
+  // Len dokumenty (hlavné stránky a rámce) – nie obrázky, skripty a dáta,
+  // aby úprava hlavičky aplikáciu nespomaľovala. Identita v hlavičke tak vždy
+  // sedí so stránkou, aj pri prvej požiadavke po prechode na/z prihlásenia Google.
+  ses.webRequest.onBeforeSendHeaders({ urls: ["<all_urls>"], types: ["mainFrame", "subFrame"] }, (details, callback) => {
     const headers = details.requestHeaders;
-    if (isGoogleSignIn(details.url)) {
-      headers["User-Agent"] = FIREFOX_UA;
-      for (const name of Object.keys(headers)) {
-        if (/^sec-ch-ua/i.test(name)) delete headers[name];
-      }
-    } else {
-      headers["User-Agent"] = CHROME_UA;
-      for (const name of Object.keys(headers)) {
-        if (/^sec-ch-ua$/i.test(name)) headers[name] = CHROME_BRANDS;
-        if (/^sec-ch-ua-full-version-list$/i.test(name)) delete headers[name];
-      }
-    }
+    headers["User-Agent"] = userAgentFor(details.url);
     callback({ requestHeaders: headers });
   });
 }
@@ -146,10 +145,20 @@ function hardenContents(contents) {
 
   // Identita prehliadača sa prispôsobí stránke ešte pred jej načítaním,
   // aby aj JavaScript na stránke prihlásenia Google videl Firefox.
+  const syncUserAgent = (url) => {
+    const ua = userAgentFor(url);
+    if (contents.getUserAgent() !== ua) contents.setUserAgent(ua);
+  };
+  // pred navigáciou a presmerovaním (aby už prvá požiadavka mala správnu identitu)
+  contents.on("will-navigate", (details) => {
+    if (details.isMainFrame !== false) syncUserAgent(details.url);
+  });
+  contents.on("will-redirect", (details) => {
+    if (details.isMainFrame !== false) syncUserAgent(details.url);
+  });
   contents.on("did-start-navigation", (details) => {
     if (!details.isMainFrame || details.isSameDocument) return;
-    const ua = userAgentFor(details.url);
-    if (contents.getUserAgent() !== ua) contents.setUserAgent(ua);
+    syncUserAgent(details.url);
   });
 
   // Okná nastavení a sťahovania nesmú nikam odísť
@@ -196,7 +205,7 @@ function openExternalSafe(url) {
 module.exports = {
   GOOGLE_SIGNIN_HOSTS,
   CHROME_UA,
-  FIREFOX_UA,
+  ELECTRON_UA,
   install,
   isInAppUrl,
   isGoogleSignIn,

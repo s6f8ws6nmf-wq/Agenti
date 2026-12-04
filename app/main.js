@@ -4,7 +4,6 @@ const path = require("path");
 const security = require("./security");
 const updater = require("./updater");
 
-const SITE_PRELOAD = path.join(__dirname, "site-preload.js");
 
 const AGENTS = [
   { id: "claude", name: "Claude", url: "https://claude.ai/" },
@@ -396,7 +395,6 @@ function attachSiteBehavior(contents) {
         autoHideMenuBar: true,
         backgroundColor: "#f6f5f3",
         webPreferences: {
-          preload: SITE_PRELOAD,
           nodeIntegration: false,
           contextIsolation: true,
           sandbox: true,
@@ -510,7 +508,6 @@ function scheduleSave() {
 }
 
 const SITE_PREFERENCES = {
-  preload: SITE_PRELOAD,
   nodeIntegration: false,
   contextIsolation: true,
   sandbox: true,

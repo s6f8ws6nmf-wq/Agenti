@@ -19,6 +19,13 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
    xattr -cr "/Applications/Agenti (Apple Silicon).app"
    ```
 
+## Novinky v 1.4.2
+
+- **Rýchlosť**: úprava hlavičiek sa robí len pre samotné stránky, nie pre každý obrázok a skript – aplikácia už nie je spomalená.
+- **Grok** sa znova načíta (odstránená nezhoda identity prehliadača, ktorú blokovala ochrana proti robotom).
+- **Prihlásenie do Google** – namiesto predstierania Firefoxu poctivá identita Electronu.
+- Z panela nástrojov zmizlo tlačidlo nastavení (vyzeralo ako prepínač režimu); Nastavenia sú v bočnom paneli a cez ⌘,.
+
 ## Novinky v 1.4.1
 
 - Stránka agenta vyplní celé okno – bez zaoblených rohov a okrajov.
@@ -64,8 +71,8 @@ macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37
 
 ## Novinky v 1.1.0
 
-- **Prihlásenie do Google funguje** – Gemini sa dá používať. Na prihlasovacích stránkach Google
-  sa Agenti predstaví ako Firefox, takže Google prihlásenie neblokuje.
+- **Prihlásenie do Google** – na prihlasovacích stránkach Google sa Agenti predstaví svojou skutočnou
+  identitou (Electron), ktorú Google akceptuje; podvrhnutú identitu iného prehliadača Google odmieta.
 - **Automatické aktualizácie** – pri štarte a každých 6 hodín; ručne v menu
   **Agenti → Skontrolovať aktualizácie…**. Stiahnu sa len zmenené súbory (desiatky kB),
   overí sa ich SHA-256 a aplikácia sa reštartuje.
