@@ -144,7 +144,7 @@ function hardenContents(contents) {
   contents.on("will-attach-webview", (event) => event.preventDefault());
 
   // Identita prehliadača sa prispôsobí stránke ešte pred jej načítaním,
-  // aby aj JavaScript na stránke prihlásenia Google videl Firefox.
+  // aby aj JavaScript na stránke prihlásenia Google videl rovnakú identitu ako hlavička.
   const syncUserAgent = (url) => {
     const ua = userAgentFor(url);
     if (contents.getUserAgent() !== ua) contents.setUserAgent(ua);
