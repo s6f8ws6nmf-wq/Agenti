@@ -14,25 +14,26 @@
   .tile {
     position: absolute; left: 100px; top: 100px; width: 824px; height: 824px;
     border-radius: 185px; overflow: hidden;
-    background: radial-gradient(120% 95% at 50% 0%, #3b342d 0%, #221d19 55%, #141110 100%);
-    box-shadow: 0 10px 22px rgba(0,0,0,.32), 0 2px 5px rgba(0,0,0,.22);
+    background: radial-gradient(120% 95% at 50% 0%, #ffffff 0%, #f4f1ec 55%, #e6e1da 100%);
+    box-shadow: 0 10px 22px rgba(0,0,0,.22), 0 2px 5px rgba(0,0,0,.14);
   }
-  .glow { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .9; }
+  .glow { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .45; }
   .g1 { left: 40px;  top: 40px;  width: 360px; height: 360px; background: #d97757; }
   .g2 { left: 430px; top: 40px;  width: 360px; height: 360px; background: #5b7cf0; }
   .g3 { left: 40px;  top: 430px; width: 360px; height: 360px; background: #10a37f; }
-  .g4 { left: 430px; top: 430px; width: 360px; height: 360px; background: #9aa3ad; opacity: .45; }
+  .g4 { left: 430px; top: 430px; width: 360px; height: 360px; background: #9aa3ad; opacity: .3; }
 
   /* štyri sklenené dlaždice 2×2 */
   .cell {
     position: absolute; width: 322px; height: 322px; border-radius: 96px;
-    background: linear-gradient(160deg, rgba(255,255,255,.86) 0%, rgba(255,255,255,.62) 55%, rgba(255,255,255,.70) 100%);
+    background: linear-gradient(160deg, rgba(255,255,255,.80) 0%, rgba(255,255,255,.52) 55%, rgba(255,255,255,.62) 100%);
     backdrop-filter: blur(26px) saturate(180%);
     box-shadow:
       inset 0 2px 0 rgba(255,255,255,.6),
       inset 0 -2px 0 rgba(255,255,255,.12),
-      inset 0 0 0 1.5px rgba(255,255,255,.22),
-      0 18px 36px rgba(0,0,0,.35);
+      inset 0 0 0 1.5px rgba(255,255,255,.5),
+      0 0 0 1px rgba(0,0,0,.04),
+      0 14px 30px rgba(80,60,40,.16);
     display: grid; place-items: center;
   }
   .c1 { left: 74px;  top: 74px; }
@@ -49,7 +50,7 @@
   .sheen {
     position: absolute; inset: 0; border-radius: 185px; pointer-events: none;
     background: linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.03) 40%, rgba(255,255,255,0) 52%);
-    box-shadow: inset 0 2px 0 rgba(255,255,255,.28), inset 0 0 0 2px rgba(255,255,255,.07);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.9), inset 0 0 0 2px rgba(0,0,0,.04);
   }
 </style>
 </head>
