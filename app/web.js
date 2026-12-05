@@ -10,9 +10,8 @@
 // prejde poctivá identita Electronu – na všetkom, čo patrí Google, sa preto nemení.
 // Ostatné stránky dostanú identitu Chrome (ako v pôvodnej Agenti 1.x).
 
-const fs = require("fs");
-const path = require("path");
-const { app, session, WebContentsView, dialog, shell, Notification } = require("electron");
+const { app, session, WebContentsView, dialog, shell } = require("electron");
+const downloads = require("./downloads");
 
 const SITES = {
   claude: { url: "https://claude.ai/new", home: "claude.ai" },
@@ -146,29 +145,8 @@ function installSession() {
   });
   ses.setDevicePermissionHandler(() => false);
 
-  // sťahovanie súborov z chatu → priečinok Stiahnuté súbory
-  ses.on("will-download", (_event, item) => {
-    const savePath = uniquePath(app.getPath("downloads"), item.getFilename());
-    item.setSavePath(savePath);
-    notify("web:download", { name: path.basename(savePath), state: "started" });
-    item.once("done", (_e, state) => {
-      notify("web:download", { name: path.basename(savePath), state, path: savePath });
-      if (state === "completed" && Notification.isSupported()) {
-        const n = new Notification({ title: "Súbor stiahnutý", body: path.basename(savePath) });
-        n.on("click", () => shell.showItemInFolder(savePath));
-        n.show();
-      }
-    });
-  });
-}
-
-function uniquePath(dir, filename) {
-  const clean = String(filename || "subor").replace(/[/\\:*?"<>|\x00-\x1f]/g, "_").slice(0, 180) || "subor";
-  const ext = path.extname(clean);
-  const base = clean.slice(0, clean.length - ext.length);
-  let candidate = path.join(dir, clean);
-  for (let i = 2; fs.existsSync(candidate) && i < 1000; i += 1) candidate = path.join(dir, `${base} (${i})${ext}`);
-  return candidate;
+  // sťahovanie súborov z chatu → okno Sťahovanie, priečinok Stiahnuté súbory
+  ses.on("will-download", (_event, item, contents) => downloads.track(item, contents));
 }
 
 // ---------- správanie stránok ----------
@@ -333,4 +311,6 @@ function reset() {
   activeId = null;
 }
 
-module.exports = { SITES, ELECTRON_UA, CHROME_UA, isGoogle, userAgentFor, init, show, layout, navigate, clearData, reset, stateOf };
+const downloadURL = (url) => ses && ses.downloadURL(url);
+
+module.exports = { downloadURL, SITES, ELECTRON_UA, CHROME_UA, isGoogle, userAgentFor, init, show, layout, navigate, clearData, reset, stateOf };

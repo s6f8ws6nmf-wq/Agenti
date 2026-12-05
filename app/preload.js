@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld("agenti", {
   webLayout: invoke("web:layout"),
   webNav: invoke("web:nav"),
   webClear: invoke("web:clear"),
+  showDownloads: invoke("downloads:show"),
+  getDownloadSummary: invoke("downloads:summary"),
 
   getUsage: invoke("usage:summary"),
   setPrice: invoke("usage:set-price"),
@@ -52,6 +54,6 @@ contextBridge.exposeInMainWorld("agenti", {
   onFullscreen: listen("fullscreen"),
   onUsageAlert: listen("usage:alert"),
   onWebState: listen("web:state"),
-  onWebDownload: listen("web:download"),
+  onDownloads: listen("downloads:summary"),
   onWebError: listen("web:error"),
 });

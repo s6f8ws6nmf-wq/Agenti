@@ -11,6 +11,7 @@ const updater = require("./updater");
 const usage = require("./usage");
 const attachments = require("./attachments");
 const web = require("./web");
+const downloads = require("./downloads");
 
 const IS_MAC = process.platform === "darwin";
 const PROVIDER_IDS = providers.PROVIDERS.map((p) => p.id);
@@ -763,6 +764,11 @@ function registerIpc() {
   });
   handle("web:nav", ({ id, action } = {}) => (PROVIDER_IDS.includes(id) ? web.navigate(id, action) : null));
   handle("web:clear", () => web.clearData(mainWindow));
+  handle("downloads:show", () => {
+    downloads.toggle();
+    return downloads.summary();
+  });
+  handle("downloads:summary", () => downloads.summary());
 
   // ---------- prílohy ----------
 
@@ -907,6 +913,8 @@ function buildMenu() {
         { label: "Dopredu na stránke", accelerator: "CmdOrCtrl+]", click: () => command("web:forward") },
         { label: "Znova načítať stránku", accelerator: "CmdOrCtrl+R", click: () => command("web:reload") },
         { type: "separator" },
+        { label: "Sťahovanie", accelerator: "Alt+CmdOrCtrl+L", click: () => downloads.toggle() },
+        { type: "separator" },
         { role: "resetZoom", label: "Skutočná veľkosť" },
         { role: "zoomIn", label: "Zväčšiť" },
         { role: "zoomOut", label: "Zmenšiť" },
@@ -995,6 +1003,11 @@ if (!app.requestSingleInstanceLock()) {
     loadSettings();
     usage.init(app.getPath("userData"));
     attachments.init(app.getPath("userData"));
+    downloads.init({
+      getMainWindow: () => mainWindow,
+      onSummary: (summary) => send("downloads:summary", summary),
+      retry: (url) => web.downloadURL(url),
+    });
     web.init({ getWindow: () => mainWindow, store, notify: send });
     if (settings.startAgent !== "last") settings.provider = settings.startAgent;
     loadIndex();

@@ -59,6 +59,10 @@
           <div id="conv-title"></div>
           <div class="spacer"></div>
           <span id="web-status" hidden></span>
+          <button type="button" class="icon-btn dl-btn" id="open-downloads" title="Sťahovanie (⌥⌘L)" aria-label="Sťahovanie" hidden>
+            <svg class="dl-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke-width="2"/><circle class="dl-progress" cx="12" cy="12" r="10.5" fill="none" stroke-width="2" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 12 12)"/></svg>
+            <svg class="dl-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v9M6 9.5l4 4 4-4"/><path d="M5 16h10"/></svg>
+          </button>
           <div id="switcher" role="tablist" aria-label="Model"></div>
         </header>
 
@@ -157,7 +161,7 @@
             <h3>Útrata</h3>
             <p>Dole v bočnom paneli je útrata za tento mesiac. Kliknutím otvoríš graf, rozpis podľa modelov a mesačný limit s upozornením.</p>
             <h3>Sťahovanie z webu</h3>
-            <p>Súbory stiahnuté zo stránok agentov sa uložia do priečinka <b>Stiahnuté súbory</b>.</p>
+            <p>Súbory stiahnuté zo stránok agentov sa uložia do priečinka <b>Stiahnuté súbory</b>. Pri sťahovaní sa samo otvorí okno <b>Sťahovanie</b> s priebehom – súbor tam pozastavíš, zrušíš, otvoríš alebo zobrazíš vo Finderi. Kedykoľvek ho otvoríš tlačidlom so šípkou hore vpravo alebo <kbd>⌥⌘L</kbd>.</p>
           </section>
           <section data-help="keys" hidden>
             <table class="keys">
@@ -170,6 +174,7 @@
               <tr><td><kbd>⌘⇧S</kbd></td><td>Bočný panel</td></tr>
               <tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd> <kbd>⌘R</kbd></td><td>Web: späť, dopredu, znova načítať</td></tr>
               <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd></td><td>Zväčšiť, zmenšiť, skutočná veľkosť</td></tr>
+              <tr><td><kbd>⌥⌘L</kbd></td><td>Okno Sťahovanie</td></tr>
               <tr><td><kbd>⌘,</kbd></td><td>Nastavenia</td></tr>
               <tr><td><kbd>⌘?</kbd></td><td>Pomocník</td></tr>
               <tr><td><kbd>Esc</kbd></td><td>Zavrieť okno Nastavení / Pomocníka</td></tr>

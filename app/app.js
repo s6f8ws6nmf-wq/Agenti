@@ -341,6 +341,7 @@
     renderConvs();
     renderWebNav();
     layoutWeb();
+    renderDownloads(lastDownloads || { count: 0, active: 0, progress: 0 });
     if (sheetOpen()) return; // zobrazí sa po zatvorení Nastavení / Pomocníka
     const st = await api.webShow(id);
     if (st) webState[id] = st;
@@ -358,6 +359,7 @@
     $("webhost").hidden = true;
     $("webnav").hidden = true;
     $("web-status").hidden = true;
+    renderDownloads(lastDownloads || { count: 0, active: 0, progress: 0 });
     renderTitle();
     renderSwitcher();
     renderConvs();
@@ -377,12 +379,20 @@
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => (el2.hidden = true), ms);
   }
-  api.onWebDownload((d) => {
-    const msg =
-      d.state === "started" ? `Sťahujem ${d.name}…` : d.state === "completed" ? `Stiahnuté: ${d.name}` : d.state === "cancelled" ? `Zrušené: ${d.name}` : `Sťahovanie zlyhalo: ${d.name}`;
-    if (webId) webStatus(msg, d.state === "started" ? 60000 : 5000);
-    else toast(msg);
-  });
+  // tlačidlo Sťahovanie hore v okne (s krúžkom priebehu)
+  function renderDownloads(sum) {
+    const b = $("open-downloads");
+    if (!sum) return;
+    b.hidden = !sum.count && !webId;
+    b.classList.toggle("active", sum.active > 0);
+    b.classList.toggle("indeterminate", sum.progress < 0);
+    b.querySelector(".dl-progress").setAttribute("stroke-dasharray", `${Math.round(Math.max(0, sum.progress) * 100)} 100`);
+    b.title = sum.active ? `Sťahovanie – ${sum.active} ${sum.active === 1 ? "súbor" : sum.active < 5 ? "súbory" : "súborov"} (⌥⌘L)` : "Sťahovanie (⌥⌘L)";
+  }
+  let lastDownloads = null;
+  api.onDownloads((sum) => renderDownloads((lastDownloads = sum)));
+  $("open-downloads").addEventListener("click", async () => renderDownloads((lastDownloads = await api.showDownloads())));
+
   api.onWebError((e) => {
     if (e.id === webId) webStatus(e.message, 8000);
   });
