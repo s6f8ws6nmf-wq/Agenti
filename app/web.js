@@ -1,0 +1,336 @@
+// Webové verzie agentov (claude.ai, chatgpt.com, grok.com, gemini.google.com)
+// priamo v okne Agenti 2.0 – pre agentov, ktorých používaš cez web namiesto API kľúča.
+//
+// Každý agent má vlastný panel (WebContentsView), ktorý ostáva načítaný, takže
+// prepínanie je okamžité. Všetky zdieľajú jednu reláciu „persist:agents“ –
+// prihlásenie ostane aj po reštarte, ale je oddelené od samotnej aplikácie.
+//
+// Prihlásenie do Google: Google odmieta prehliadače, ktorých identita nesedí sama so
+// sebou (napr. hlavička tvrdí Chrome, ale Client Hints hovoria Electron). Spoľahlivo
+// prejde poctivá identita Electronu – na všetkom, čo patrí Google, sa preto nemení.
+// Ostatné stránky dostanú identitu Chrome (ako v pôvodnej Agenti 1.x).
+
+const fs = require("fs");
+const path = require("path");
+const { app, session, WebContentsView, dialog, shell, Notification } = require("electron");
+
+const SITES = {
+  claude: { url: "https://claude.ai/new", home: "claude.ai" },
+  chatgpt: { url: "https://chatgpt.com/", home: "chatgpt.com" },
+  grok: { url: "https://grok.com/", home: "grok.com" },
+  gemini: { url: "https://gemini.google.com/app", home: "gemini.google.com" },
+};
+
+const PARTITION = "persist:agents";
+
+// Pôvodná identita Electronu (bez medzery v názve aplikácie, ktorá by rozbila formát).
+const ELECTRON_UA = app.userAgentFallback.replace(/\s\S*Agenti[^/]*\/(\S+)/, " Agenti/$1");
+const CHROME_MAJOR = String(process.versions.chrome || "138").split(".")[0];
+const CHROME_UA = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${CHROME_MAJOR}.0.0.0 Safari/537.36`;
+const CHROME_BRANDS = `"Google Chrome";v="${CHROME_MAJOR}", "Chromium";v="${CHROME_MAJOR}", "Not/A)Brand";v="24"`;
+
+// Stránky agentov a ich prihlasovania – smú otvoriť okno vnútri aplikácie
+// a žiadať mikrofón či upozornenia.
+const TRUSTED = ["claude.ai", "anthropic.com", "chatgpt.com", "openai.com", "grok.com", "x.ai", "x.com", "twitter.com", "gemini.google.com", "google.com"];
+const SIGNIN = ["appleid.apple.com", "login.live.com", "login.microsoftonline.com", "accounts.google.com", "accounts.youtube.com", "auth.openai.com"];
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+const hostMatches = (host, domain) => host === domain || host.endsWith(`.${domain}`);
+const isTrusted = (url) => {
+  const h = hostOf(url);
+  return [...TRUSTED, ...SIGNIN].some((d) => hostMatches(h, d)) || /^accounts\.google\.[a-z.]+$/.test(h);
+};
+
+function isGoogle(url) {
+  const host = hostOf(url);
+  return (
+    /(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host) ||
+    ["googleusercontent.com", "gstatic.com", "googleapis.com", "google.dev", "youtube.com", "ggpht.com", "googlevideo.com", "doubleclick.net"].some((d) =>
+      hostMatches(host, d),
+    )
+  );
+}
+const userAgentFor = (url) => (isGoogle(url) ? ELECTRON_UA : CHROME_UA);
+
+const isInAppUrl = (url) => url === "" || url === "about:blank" || /^(blob|data):/i.test(url) || /^https:\/\//i.test(url);
+
+function openExternal(url) {
+  if (/^(https?|mailto|tel):/i.test(url)) shell.openExternal(url).catch(() => {});
+}
+
+let ses = null;
+let getWindow = () => null;
+let store = null;
+let notify = () => {};
+const views = new Map(); // id -> WebContentsView
+let activeId = null;
+let bounds = null;
+
+const webPrefs = () => ({
+  partition: PARTITION,
+  sandbox: true,
+  contextIsolation: true,
+  nodeIntegration: false,
+  webSecurity: true,
+  safeDialogs: true,
+  spellcheck: true,
+});
+
+// ---------- relácia ----------
+
+function pageUrlOf(details) {
+  try {
+    if (details.resourceType === "mainFrame") return details.url;
+    return (details.webContents && details.webContents.getURL()) || "";
+  } catch {
+    return "";
+  }
+}
+
+function installSession() {
+  ses = session.fromPartition(PARTITION);
+  ses.setUserAgent(CHROME_UA);
+
+  ses.webRequest.onBeforeSendHeaders((details, callback) => {
+    const headers = details.requestHeaders;
+    if (isGoogle(details.url) || isGoogle(pageUrlOf(details))) {
+      headers["User-Agent"] = ELECTRON_UA; // Client Hints ostávajú pôvodné
+    } else {
+      headers["User-Agent"] = CHROME_UA;
+      for (const name of Object.keys(headers)) {
+        if (/^sec-ch-ua$/i.test(name)) headers[name] = CHROME_BRANDS;
+        if (/^sec-ch-ua-full-version-list$/i.test(name)) delete headers[name];
+      }
+    }
+    callback({ requestHeaders: headers });
+  });
+
+  // povolenia: upozornenia a schránka pre agentov, mikrofón/kamera po potvrdení, inak nič
+  const remembered = () => (store && store.get("webPermissions")) || {};
+  const keyOf = (origin, permission) => `${hostOf(origin)}|${permission}`;
+  ses.setPermissionCheckHandler((_wc, permission, origin) => {
+    if (["notifications", "clipboard-sanitized-write", "fullscreen"].includes(permission)) return isTrusted(origin);
+    if (permission === "media") return remembered()[keyOf(origin, "media")] === true;
+    return false;
+  });
+  ses.setPermissionRequestHandler((wc, permission, callback, details) => {
+    const origin = details.requestingUrl || (wc && wc.getURL()) || "";
+    if (!isTrusted(origin)) return callback(false);
+    if (["notifications", "clipboard-sanitized-write", "fullscreen"].includes(permission)) return callback(true);
+    if (permission !== "media" && permission !== "clipboard-read") return callback(false);
+    const key = keyOf(origin, permission);
+    const saved = remembered()[key];
+    if (saved !== undefined) return callback(saved);
+    const what = permission === "media" ? ((details.mediaTypes || []).includes("video") ? "kameru a mikrofón" : "mikrofón") : "čítanie schránky";
+    dialog
+      .showMessageBox(getWindow(), {
+        type: "question",
+        message: `${hostOf(origin)} chce použiť ${what}.`,
+        detail: "Voľbu si Agenti zapamätá. Zrušíš ju v Nastavenia → Údaje → Odhlásiť sa z webových verzií.",
+        buttons: ["Povoliť", "Zakázať"],
+        defaultId: 0,
+        cancelId: 1,
+      })
+      .then(({ response }) => {
+        const allow = response === 0;
+        if (store) store.set("webPermissions", { ...remembered(), [key]: allow });
+        callback(allow);
+      })
+      .catch(() => callback(false));
+  });
+  ses.setDevicePermissionHandler(() => false);
+
+  // sťahovanie súborov z chatu → priečinok Stiahnuté súbory
+  ses.on("will-download", (_event, item) => {
+    const savePath = uniquePath(app.getPath("downloads"), item.getFilename());
+    item.setSavePath(savePath);
+    notify("web:download", { name: path.basename(savePath), state: "started" });
+    item.once("done", (_e, state) => {
+      notify("web:download", { name: path.basename(savePath), state, path: savePath });
+      if (state === "completed" && Notification.isSupported()) {
+        const n = new Notification({ title: "Súbor stiahnutý", body: path.basename(savePath) });
+        n.on("click", () => shell.showItemInFolder(savePath));
+        n.show();
+      }
+    });
+  });
+}
+
+function uniquePath(dir, filename) {
+  const clean = String(filename || "subor").replace(/[/\\:*?"<>|\x00-\x1f]/g, "_").slice(0, 180) || "subor";
+  const ext = path.extname(clean);
+  const base = clean.slice(0, clean.length - ext.length);
+  let candidate = path.join(dir, clean);
+  for (let i = 2; fs.existsSync(candidate) && i < 1000; i += 1) candidate = path.join(dir, `${base} (${i})${ext}`);
+  return candidate;
+}
+
+// ---------- správanie stránok ----------
+
+function harden(contents) {
+  // identita sa prispôsobí stránke ešte pred jej načítaním
+  const sync = (url) => {
+    const ua = userAgentFor(url);
+    if (contents.getUserAgent() !== ua) contents.setUserAgent(ua);
+  };
+  contents.on("will-navigate", (details) => {
+    if (details.isMainFrame !== false) sync(details.url);
+  });
+  contents.on("will-redirect", (details) => {
+    if (details.isMainFrame !== false) sync(details.url);
+  });
+  contents.on("did-start-navigation", (details) => {
+    if (details.isMainFrame && !details.isSameDocument) sync(details.url);
+  });
+  contents.on("will-navigate", (event, url) => {
+    if (isInAppUrl(url)) return;
+    event.preventDefault();
+    openExternal(url);
+  });
+  contents.on("will-attach-webview", (event) => event.preventDefault());
+
+  // Okná prihlásenia (Google, Apple, Microsoft…) ostanú v aplikácii, ostatné
+  // odkazy z odpovedí sa otvoria v systémovom prehliadači.
+  contents.setWindowOpenHandler(({ url }) => {
+    if (!isInAppUrl(url) || (/^https:/i.test(url) && !isTrusted(url))) {
+      openExternal(url);
+      return { action: "deny" };
+    }
+    return {
+      action: "allow",
+      overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, webPreferences: webPrefs() },
+    };
+  });
+}
+
+// ---------- panely ----------
+
+function stateOf(id) {
+  const view = views.get(id);
+  if (!view) return { id, loaded: false };
+  const wc = view.webContents;
+  return {
+    id,
+    loaded: true,
+    loading: wc.isLoading(),
+    canGoBack: wc.navigationHistory.canGoBack(),
+    canGoForward: wc.navigationHistory.canGoForward(),
+    url: wc.getURL(),
+    title: wc.getTitle(),
+  };
+}
+
+function create(id) {
+  const site = SITES[id];
+  const view = new WebContentsView({ webPreferences: webPrefs() });
+  view.setBackgroundColor("#00000000");
+  const wc = view.webContents;
+  const push = () => notify("web:state", stateOf(id));
+  for (const ev of ["did-start-loading", "did-stop-loading", "did-navigate", "did-navigate-in-page", "page-title-updated"]) wc.on(ev, push);
+  wc.on("did-fail-load", (_e, code, desc, url, isMainFrame) => {
+    if (isMainFrame && code !== -3) notify("web:error", { id, message: `Stránku ${hostOf(url) || site.home} sa nepodarilo načítať (${desc}).` });
+  });
+  wc.on("render-process-gone", () => {
+    views.delete(id);
+    const win = getWindow();
+    if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
+    if (activeId === id) show(id);
+  });
+  wc.setUserAgent(userAgentFor(site.url));
+  wc.loadURL(site.url, { userAgent: userAgentFor(site.url) });
+  views.set(id, view);
+  return view;
+}
+
+function applyBounds() {
+  const view = activeId && views.get(activeId);
+  if (!view || !bounds) return;
+  view.setBounds(bounds);
+}
+
+// Zobrazí panel agenta (id) alebo skryje všetky (null).
+function show(id) {
+  const win = getWindow();
+  if (!win || win.isDestroyed()) return null;
+  if (id && !SITES[id]) id = null;
+  for (const [vid, view] of views) {
+    if (vid !== id) view.setVisible(false);
+  }
+  activeId = id;
+  if (!id) return null;
+  let view = views.get(id);
+  if (!view) view = create(id);
+  if (!win.contentView.children.includes(view)) win.contentView.addChildView(view);
+  applyBounds();
+  view.setVisible(true);
+  view.webContents.focus();
+  return stateOf(id);
+}
+
+function layout(rect) {
+  if (!rect) return;
+  const r = (n) => Math.max(0, Math.round(Number(n) || 0));
+  bounds = { x: r(rect.x), y: r(rect.y), width: r(rect.width), height: r(rect.height) };
+  applyBounds();
+}
+
+function navigate(id, action) {
+  const view = views.get(id);
+  if (!view) return null;
+  const wc = view.webContents;
+  if (action === "back" && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+  else if (action === "forward" && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+  else if (action === "reload") wc.reload();
+  else if (action === "home") wc.loadURL(SITES[id].url, { userAgent: userAgentFor(SITES[id].url) });
+  return stateOf(id);
+}
+
+async function clearData(parent) {
+  const { response } = await dialog.showMessageBox(parent, {
+    type: "warning",
+    message: "Odhlásiť sa z webových verzií?",
+    detail: "Odhlási ťa zo stránok Claude, ChatGPT, Grok a Gemini v Agenti 2.0 a vymaže ich cookies, vyrovnávaciu pamäť a povolenia (mikrofón). Rozhovory cez API ostanú.",
+    buttons: ["Odhlásiť", "Zrušiť"],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  if (response !== 0) return false;
+  await ses.clearStorageData();
+  await ses.clearCache();
+  await ses.clearAuthCache();
+  if (store) store.set("webPermissions", {});
+  for (const [id, view] of views) view.webContents.loadURL(SITES[id].url, { userAgent: userAgentFor(SITES[id].url) });
+  return true;
+}
+
+function init(options) {
+  getWindow = options.getWindow;
+  store = options.store;
+  notify = options.notify;
+  installSession();
+  // každá stránka v relácii agentov (panely aj okná prihlásenia) – ešte pred prvým načítaním
+  app.on("web-contents-created", (_e, contents) => {
+    if (contents.session === ses) harden(contents);
+  });
+}
+
+// Pri zatvorení okna (macOS ho môže znova otvoriť) panely zahodíme.
+function reset() {
+  for (const view of views.values()) {
+    try {
+      view.webContents.close();
+    } catch {
+      /* nič */
+    }
+  }
+  views.clear();
+  activeId = null;
+}
+
+module.exports = { SITES, ELECTRON_UA, CHROME_UA, isGoogle, userAgentFor, init, show, layout, navigate, clearData, reset, stateOf };

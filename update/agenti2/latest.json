@@ -1,21 +1,24 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "date": "2026-12-05",
   "notes": [
-    "Agenti 2.0 je teraz samostatná aplikácia – pôvodná Agenti (webové stránky) ostáva vedľa nej",
-    "Rozhovory a prehľad útraty sa preniesli automaticky; API kľúče treba vložiť znova"
+    "Web alebo API: každého agenta môžeš používať cez jeho webovú stránku (prihlásenie účtom) alebo cez API kľúč – Nastavenia → Modely",
+    "Prepínač agentov hore v okne pre všetkých agentov (⌘1–⌘4)",
+    "Nastavenie, ktorý agent sa otvorí po spustení",
+    "Prílohy: pretiahni súbory do okna, vlož ⌘V alebo klikni na spinku (obrázky, PDF, textové súbory)",
+    "Pomocník (⌘?) a okno O aplikácii"
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.2.0/app.asar",
-      "sha256": "cbc0cc3e1521728d7a7f55796ad01d7555960cb27ffbb9d7ef20fe85afbc27d5",
-      "size": 4129501
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.3.0/app.asar",
+      "sha256": "55e40f0144fecac8f5084c29a238ada26dba223c40b233e038a2b187baeeeb52",
+      "size": 4077103
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.2.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.3.0/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }

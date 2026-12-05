@@ -9,6 +9,8 @@ const crypto = require("crypto");
 const providers = require("./providers");
 const updater = require("./updater");
 const usage = require("./usage");
+const attachments = require("./attachments");
+const web = require("./web");
 
 const IS_MAC = process.platform === "darwin";
 const PROVIDER_IDS = providers.PROVIDERS.map((p) => p.id);
@@ -70,6 +72,8 @@ const DEFAULTS = {
   budget: 0, // mesačný limit útraty v USD (0 = bez limitu)
   budgetWarned: "", // "YYYY-MM:80" alebo "YYYY-MM:100"
   prices: {}, // vlastné ceny modelov { model: { in, out, cacheRead } } v USD za 1M tokenov
+  modes: {}, // { claude: "web" | "api" } – ako sa agent používa (predvolene: API s kľúčom, inak web)
+  startAgent: "last", // agent po spustení: "last" alebo id
 };
 
 let settings = { ...DEFAULTS };
@@ -86,7 +90,8 @@ function loadSettings() {
   if (!EFFORTS.includes(settings.effort)) settings.effort = DEFAULTS.effort;
   if (!PROVIDER_IDS.includes(settings.provider)) settings.provider = "claude";
   if (!Number.isFinite(settings.budget) || settings.budget < 0) settings.budget = 0;
-  for (const k of ["keys", "models", "enabled", "modelCache", "prices"]) {
+  if (settings.startAgent !== "last" && !PROVIDER_IDS.includes(settings.startAgent)) settings.startAgent = "last";
+  for (const k of ["keys", "models", "enabled", "modelCache", "prices", "modes"]) {
     if (!settings[k] || typeof settings[k] !== "object") settings[k] = {};
   }
 }
@@ -138,8 +143,22 @@ function hasKey(id) {
   return Boolean(settings.keys[id] && settings.keys[id].enc);
 }
 
+// "web" = webová stránka agenta v okne, "api" = vlastné rozhranie cez API kľúč
+function modeOf(id) {
+  const m = settings.modes[id];
+  if (m === "web" || m === "api") return m;
+  return hasKey(id) ? "api" : "web";
+}
+
+// Agent použiteľný v rozhovoroch cez API
 function isEnabled(id) {
-  return hasKey(id) && settings.enabled[id] !== false;
+  return modeOf(id) === "api" && hasKey(id) && settings.enabled[id] !== false;
+}
+
+// Agent v prepínači (web alebo API s kľúčom)
+function isVisible(id) {
+  if (settings.enabled[id] === false) return false;
+  return modeOf(id) === "web" || hasKey(id);
 }
 
 function modelFor(id) {
@@ -154,6 +173,7 @@ function publicState() {
   return {
     version: app.getVersion(),
     electron: process.versions.electron,
+    chrome: process.versions.chrome,
     platform: process.platform,
     appearance: settings.appearance,
     fontSize: settings.fontSize,
@@ -161,6 +181,7 @@ function publicState() {
     system: settings.system,
     effort: settings.effort,
     provider: settings.provider,
+    startAgent: settings.startAgent,
     sidebar: settings.sidebar,
     budget: settings.budget,
     monthCost: usage.monthTotal(settings.prices),
@@ -175,6 +196,9 @@ function publicState() {
       hasKey: hasKey(p.id),
       keyTail: hasKey(p.id) ? settings.keys[p.id].tail || "" : "",
       enabled: isEnabled(p.id),
+      visible: isVisible(p.id),
+      mode: modeOf(p.id),
+      site: web.SITES[p.id].home,
       on: settings.enabled[p.id] !== false,
       model: modelFor(p.id),
       models: (settings.modelCache[p.id] && settings.modelCache[p.id].ids) || p.fallbackModels,
@@ -277,11 +301,32 @@ function makeTitle(text) {
   return t.length > 60 ? `${t.slice(0, 57)}…` : t || "Nový rozhovor";
 }
 
+// Správa používateľa s prílohami: textové súbory sa vložia do textu,
+// obrázky a PDF idú ako samostatné časti (files).
+function userTurn(m, providerId) {
+  const docs = [];
+  const files = [];
+  for (const meta of m.attachments || []) {
+    const a = attachments.load(meta);
+    if (!a) {
+      docs.push(`[Príloha „${meta.name}“ už nie je k dispozícii.]`);
+    } else if (a.kind === "text") {
+      docs.push(`<dokument nazov="${a.name.replace(/"/g, "'")}">\n${a.text}\n</dokument>`);
+    } else if (a.kind === "pdf" && providerId === "grok") {
+      docs.push(`[Príloha „${a.name}“ je PDF – Grok PDF súbory nečíta.]`);
+    } else {
+      files.push({ kind: a.kind, mime: a.mime, name: a.name, data: a.data });
+    }
+  }
+  const text = [...docs, m.text || ""].filter(Boolean).join("\n\n");
+  return { role: "user", text: text || (files.length ? "Pozri si prílohu." : ""), files };
+}
+
 // História pre konkrétneho poskytovateľa a model (až po správu `uptoIndex`, bez nej).
 function historyFor(conv, providerId, model, uptoIndex = conv.messages.length) {
   const out = [];
   for (const m of conv.messages.slice(0, uptoIndex)) {
-    if (m.role === "user") out.push({ role: "user", text: m.text });
+    if (m.role === "user") out.push(userTurn(m, providerId));
     else if (m.role === "assistant") {
       if (m.error || !m.text) continue;
       out.push({ role: "assistant", text: m.text, raw: m.raw && m.raw.provider === providerId && m.raw.model === model ? m.raw : null });
@@ -451,6 +496,7 @@ function registerIpc() {
     if (typeof patch.system === "string") settings.system = patch.system.slice(0, 20000);
     if (EFFORTS.includes(patch.effort)) settings.effort = patch.effort;
     if (PROVIDER_IDS.includes(patch.provider)) settings.provider = patch.provider;
+    if (patch.startAgent === "last" || PROVIDER_IDS.includes(patch.startAgent)) settings.startAgent = patch.startAgent;
     if (typeof patch.sidebar === "boolean") settings.sidebar = patch.sidebar;
     if (Number.isFinite(patch.budget) && patch.budget >= 0 && patch.budget < 1e6) {
       settings.budget = Math.round(patch.budget * 100) / 100;
@@ -464,6 +510,7 @@ function registerIpc() {
   handle("provider:set", (id, patch) => {
     if (!PROVIDER_IDS.includes(id) || !patch) return publicState();
     if (typeof patch.on === "boolean") settings.enabled[id] = patch.on;
+    if (patch.mode === "web" || patch.mode === "api") settings.modes[id] = patch.mode;
     if (typeof patch.model === "string") settings.models[id] = patch.model.trim().slice(0, 200);
     saveSettings();
     broadcastState();
@@ -520,6 +567,11 @@ function registerIpc() {
   handle("conv:delete", (id) => {
     if (!validId(id)) return index;
     stopConv(id);
+    try {
+      attachments.removeFor(getConv(id));
+    } catch {
+      /* nič */
+    }
     convCache.delete(id);
     index = index.filter((c) => c.id !== id);
     try {
@@ -540,15 +592,24 @@ function registerIpc() {
   });
 
   // Odoslanie správy. mode: "single" (aktuálny poskytovateľ) alebo "all".
-  handle("chat:send", ({ convId, text, mode, provider }) => {
+  handle("chat:send", ({ convId, text, mode, provider, attachments: attachIds }) => {
     text = String(text || "").trim();
-    if (!text) throw new Error("Prázdna správa");
+    const ids = Array.isArray(attachIds) ? attachIds.filter((x) => typeof x === "string") : [];
+    if (!text && !ids.length) throw new Error("Prázdna správa");
     let conv = convId ? getConv(convId) : null;
+    if (conv && running.has(conv.id)) throw new Error("Počkaj, kým sa dokončí predchádzajúca odpoveď.");
+    const files = attachments.commit(ids);
+    if (!text && !files.length) throw new Error("Prílohy sa nepodarilo pripraviť. Pridaj ich znova.");
     if (!conv) {
-      conv = { id: newId(), title: makeTitle(text), createdAt: Date.now(), provider: settings.provider, messages: [] };
+      conv = { id: newId(), title: makeTitle(text || files.map((f) => f.name).join(", ")), createdAt: Date.now(), provider: settings.provider, messages: [] };
     }
-    if (running.has(conv.id)) throw new Error("Počkaj, kým sa dokončí predchádzajúca odpoveď.");
     if (PROVIDER_IDS.includes(provider)) conv.provider = provider;
+    // agent rozhovoru sa medzitým prepol na web → pokračuje prvý agent s API kľúčom
+    if (mode !== "all" && !isEnabled(conv.provider)) {
+      const next = PROVIDER_IDS.find(isEnabled);
+      if (!next) throw new Error("Nemáš žiadneho agenta s API kľúčom. Pridaj ho v Nastaveniach.");
+      conv.provider = next;
+    }
 
     // nevybraté porovnanie: pokračujeme s aktuálnym poskytovateľom
     const lastCompare = [...conv.messages].reverse().find((m) => m.role === "compare");
@@ -558,7 +619,9 @@ function registerIpc() {
       if (pick) lastCompare.chosen = pick.provider;
     }
 
-    conv.messages.push({ id: newId(), role: "user", text, at: Date.now() });
+    const userMsg = { id: newId(), role: "user", text, at: Date.now() };
+    if (files.length) userMsg.attachments = files;
+    conv.messages.push(userMsg);
     let job;
     if (mode === "all") {
       const ids = PROVIDER_IDS.filter(isEnabled);
@@ -681,12 +744,65 @@ function registerIpc() {
       title,
       createdAt,
       updatedAt,
-      messages: messages.map(({ raw, ...m }) =>
-        m.answers ? { ...m, answers: m.answers.map(({ raw: _r, ...a }) => a) } : m,
-      ),
+      messages: messages.map(({ raw, ...m }) => {
+        if (m.attachments) m.attachments = m.attachments.map(({ name, kind, size }) => ({ name, kind, size }));
+        return m.answers ? { ...m, answers: m.answers.map(({ raw: _r, ...a }) => a) } : m;
+      }),
     }));
     fs.writeFileSync(filePath, JSON.stringify(all, null, 2));
     return true;
+  });
+
+  // ---------- webové verzie agentov ----------
+
+  handle("web:show", (id) => web.show(PROVIDER_IDS.includes(id) ? id : null));
+  handle("web:layout", (rect) => {
+    const zoom = mainWindow ? mainWindow.webContents.getZoomFactor() : 1;
+    if (rect) web.layout({ x: rect.x * zoom, y: rect.y * zoom, width: rect.width * zoom, height: rect.height * zoom });
+    return true;
+  });
+  handle("web:nav", ({ id, action } = {}) => (PROVIDER_IDS.includes(id) ? web.navigate(id, action) : null));
+  handle("web:clear", () => web.clearData(mainWindow));
+
+  // ---------- prílohy ----------
+
+  handle("attach:add", (files) => {
+    const added = [];
+    const errors = [];
+    for (const f of Array.isArray(files) ? files : []) {
+      try {
+        added.push(attachments.add(f && f.name, f && f.data));
+      } catch (err) {
+        errors.push(err.message);
+      }
+    }
+    return { added, errors };
+  });
+
+  handle("attach:discard", (id) => {
+    attachments.discard(id);
+    return true;
+  });
+
+  handle("attach:pick", async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      title: "Priložiť súbory",
+      buttonLabel: "Priložiť",
+      properties: ["openFile", "multiSelections"],
+    });
+    const added = [];
+    const errors = [];
+    if (canceled) return { added, errors };
+    for (const file of filePaths) {
+      try {
+        const st = fs.statSync(file);
+        if (st.size > 50 * 1024 * 1024) throw new Error(`Súbor „${path.basename(file)}“ je príliš veľký (${attachments.sizeLabel(st.size)}).`);
+        added.push(attachments.add(path.basename(file), fs.readFileSync(file)));
+      } catch (err) {
+        errors.push(err.message);
+      }
+    }
+    return { added, errors };
   });
 
   handle("data:clear", async () => {
@@ -705,6 +821,7 @@ function registerIpc() {
     convCache.clear();
     index = [];
     fs.rmSync(convDir(), { recursive: true, force: true });
+    attachments.clearAll();
     return true;
   });
 }
@@ -740,7 +857,7 @@ function buildMenu() {
           {
             label: "Agenti 2.0",
             submenu: [
-              { role: "about", label: "O aplikácii Agenti 2.0" },
+              { label: "O aplikácii Agenti 2.0", click: () => command("about") },
               { label: "Skontrolovať aktualizácie…", click: () => updater.check(true) },
               { type: "separator" },
               { label: "Nastavenia…", accelerator: "Cmd+,", click: () => command("settings") },
@@ -786,6 +903,10 @@ function buildMenu() {
       submenu: [
         { label: "Bočný panel", accelerator: "CmdOrCtrl+Shift+S", click: () => command("toggle-sidebar") },
         { type: "separator" },
+        { label: "Späť na stránke", accelerator: "CmdOrCtrl+[", click: () => command("web:back") },
+        { label: "Dopredu na stránke", accelerator: "CmdOrCtrl+]", click: () => command("web:forward") },
+        { label: "Znova načítať stránku", accelerator: "CmdOrCtrl+R", click: () => command("web:reload") },
+        { type: "separator" },
         { role: "resetZoom", label: "Skutočná veľkosť" },
         { role: "zoomIn", label: "Zväčšiť" },
         { role: "zoomOut", label: "Zmenšiť" },
@@ -796,6 +917,19 @@ function buildMenu() {
     {
       label: "Okno",
       submenu: [{ role: "minimize", label: "Minimalizovať" }, { role: "zoom", label: "Zväčšiť okno" }, { type: "separator" }, { role: "close", label: "Zavrieť" }],
+    },
+    {
+      role: "help",
+      label: "Pomoc",
+      submenu: [
+        { label: "Pomocník Agenti 2.0", accelerator: "CmdOrCtrl+Shift+/", click: () => command("help") },
+        { label: "Klávesové skratky", click: () => command("shortcuts") },
+        { label: "Riešenie problémov", click: () => command("trouble") },
+        { type: "separator" },
+        { label: "Stránka projektu", click: () => openExternalSafe("https://github.com/s6f8ws6nmf-wq/Agenti") },
+        { label: "Nahlásiť problém…", click: () => openExternalSafe("https://github.com/s6f8ws6nmf-wq/Agenti/issues/new") },
+        ...(IS_MAC ? [] : [{ type: "separator" }, { label: "O aplikácii Agenti 2.0", click: () => command("about") }]),
+      ],
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
@@ -839,6 +973,7 @@ function createWindow() {
   mainWindow.on("enter-full-screen", () => wc.send("fullscreen", true));
   mainWindow.on("leave-full-screen", () => wc.send("fullscreen", false));
   mainWindow.on("closed", () => {
+    web.reset();
     mainWindow = null;
   });
 }
@@ -859,6 +994,9 @@ if (!app.requestSingleInstanceLock()) {
     migrateFromAgenti();
     loadSettings();
     usage.init(app.getPath("userData"));
+    attachments.init(app.getPath("userData"));
+    web.init({ getWindow: () => mainWindow, store, notify: send });
+    if (settings.startAgent !== "last") settings.provider = settings.startAgent;
     loadIndex();
     applyAppearance();
     registerIpc();

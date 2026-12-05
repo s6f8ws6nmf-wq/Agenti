@@ -111,18 +111,21 @@ async function httpError(providerId, res) {
 
 // ---------- história rozhovoru ----------
 
-// messages: [{ role: "user"|"assistant", text, raw? }]
+// messages: [{ role: "user"|"assistant", text, raw?, files? }]
+//   files: [{ kind: "image"|"pdf", mime, name, data (base64) }] – len pri správach používateľa
 // Po sebe idúce správy s rovnakou rolou sa zlúčia (niektoré API to vyžadujú).
 function normalize(messages) {
   const out = [];
   for (const m of messages) {
-    if (!m.text && !m.raw) continue;
+    const files = m.files || [];
+    if (!m.text && !m.raw && !files.length) continue;
     const last = out[out.length - 1];
     if (last && last.role === m.role) {
-      last.text = `${last.text}\n\n${m.text}`;
+      last.text = [last.text, m.text].filter(Boolean).join("\n\n");
       last.raw = null;
+      last.files = last.files.concat(files);
     } else {
-      out.push({ role: m.role, text: m.text || "", raw: m.raw || null });
+      out.push({ role: m.role, text: m.text || "", raw: m.raw || null, files: files.slice() });
     }
   }
   while (out.length && out[0].role !== "user") out.shift();
@@ -175,11 +178,18 @@ function claudeClient(key) {
 
 async function streamClaude({ key, model, system, messages, effort, signal }, onText) {
   const client = claudeClient(key);
-  const history = normalize(messages).map((m) => ({
-    role: m.role,
+  const history = normalize(messages).map((m) => {
     // Odpoveď od rovnakého modelu Claude sa vracia nezmenená (aj s blokmi uvažovania).
-    content: m.raw && m.raw.provider === "claude" && m.raw.model === model ? m.raw.content : m.text,
-  }));
+    if (m.raw && m.raw.provider === "claude" && m.raw.model === model) return { role: m.role, content: m.raw.content };
+    if (!m.files.length) return { role: m.role, content: m.text };
+    const content = m.files.map((f) =>
+      f.kind === "pdf"
+        ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data }, title: f.name }
+        : { type: "image", source: { type: "base64", media_type: f.mime, data: f.data } },
+    );
+    if (m.text) content.push({ type: "text", text: m.text });
+    return { role: m.role, content };
+  });
 
   // cache_control na úrovni požiadavky = automatické ukladanie histórie do vyrovnávacej
   // pamäte; ďalšia správa v rozhovore potom platí za zopakovanú históriu len zlomok ceny.
@@ -255,7 +265,20 @@ async function listClaude(key) {
 async function streamOpenAI(providerId, { key, model, system, messages, signal }, onText) {
   const msgs = [];
   if (system) msgs.push({ role: "system", content: system });
-  for (const m of normalize(messages)) msgs.push({ role: m.role, content: m.text });
+  for (const m of normalize(messages)) {
+    if (!m.files.length) {
+      msgs.push({ role: m.role, content: m.text });
+      continue;
+    }
+    const content = [];
+    if (m.text) content.push({ type: "text", text: m.text });
+    for (const f of m.files) {
+      if (f.kind === "image") content.push({ type: "image_url", image_url: { url: `data:${f.mime};base64,${f.data}` } });
+      else if (providerId === "chatgpt") content.push({ type: "file", file: { filename: f.name, file_data: `data:application/pdf;base64,${f.data}` } });
+      else content.push({ type: "text", text: `[Príloha „${f.name}“ je PDF – tento model PDF súbory nečíta.]` });
+    }
+    msgs.push({ role: m.role, content });
+  }
 
   const post = (withUsage) =>
     fetch(`${baseOf(providerId)}/chat/completions`, {
@@ -337,7 +360,10 @@ async function listOpenAI(providerId, key) {
 
 async function streamGemini({ key, model, system, messages, signal }, onText) {
   const body = {
-    contents: normalize(messages).map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] })),
+    contents: normalize(messages).map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [...m.files.map((f) => ({ inlineData: { mimeType: f.mime, data: f.data } })), ...(m.text ? [{ text: m.text }] : [])],
+    })),
   };
   if (system) body.systemInstruction = { parts: [{ text: system }] };
 

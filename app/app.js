@@ -11,6 +11,7 @@
   let current = null; // otvorený rozhovor
   let askAll = false;
   let filter = "";
+  let attached = []; // prílohy pripravené k ďalšej správe [{ id, name, kind, size, thumb, loading }]
 
   const thread = $("thread");
   const input = $("input");
@@ -20,7 +21,19 @@
   const providerOf = (id) => (S ? S.providers.find((p) => p.id === id) : null);
   const nameOf = (id) => (providerOf(id) || { name: id }).name;
   const enabledProviders = () => (S ? S.providers.filter((p) => p.enabled) : []);
-  const activeProvider = () => (current && current.provider) || (S && S.provider) || "claude";
+  const visibleProviders = () => (S ? S.providers.filter((p) => p.visible) : []);
+  // agent pre rozhovor cez API (agent v režime web sa preskočí)
+  const activeProvider = () => {
+    const ok = (id) => {
+      const p = providerOf(id);
+      return p && p.enabled;
+    };
+    if (current && ok(current.provider)) return current.provider;
+    if (S && ok(S.provider)) return S.provider;
+    const first = enabledProviders()[0];
+    return first ? first.id : (current && current.provider) || (S && S.provider) || "claude";
+  };
+  let webId = null; // agent, ktorého webová stránka je práve zobrazená
 
   function el(tag, attrs = {}, ...children) {
     const e = document.createElement(tag);
@@ -36,6 +49,8 @@
   }
 
   const ICONS = {
+    file: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M11.5 2.5H6A1.5 1.5 0 0 0 4.5 4v12A1.5 1.5 0 0 0 6 17.5h8a1.5 1.5 0 0 0 1.5-1.5V6.5z"/><path d="M11.5 2.5v4h4"/><path d="M7.5 10.5h5M7.5 13.5h3.5" stroke-linecap="round"/></svg>',
+    close: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 8 8M14 6l-8 8"/></svg>',
     copy: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="7" y="7" width="9.5" height="9.5" rx="2"/><path d="M13 7V5.5A2 2 0 0 0 11 3.5H5.5a2 2 0 0 0-2 2V11a2 2 0 0 0 2 2H7"/></svg>',
     retry: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10a5.5 5.5 0 1 1-1.7-4"/><path d="M14.3 2.8v3.6h-3.6"/></svg>',
     check: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>',
@@ -113,6 +128,10 @@
 
   function applyState(s) {
     S = s;
+    if (webId) {
+      const p = providerOf(webId);
+      if (!p || !p.visible || p.mode !== "web") showChat();
+    }
     document.documentElement.style.setProperty("--fs", `${s.fontSize}px`);
     document.body.classList.toggle("no-sidebar", !s.sidebar);
     renderSpendButton();
@@ -216,14 +235,20 @@
   function renderSwitcher() {
     const sw = $("switcher");
     sw.replaceChildren();
-    const list = enabledProviders();
+    const list = visibleProviders();
     sw.hidden = list.length === 0;
-    const active = activeProvider();
+    const active = webId || activeProvider();
     list.forEach((p) => {
       const idx = S.providers.indexOf(p) + 1;
+      const pressed = webId ? p.id === webId : (askAll && p.enabled) || p.id === active;
       const b = el(
         "button",
-        { type: "button", "aria-pressed": String(askAll || p.id === active), title: `${p.name} · ${p.model} (${MOD}${idx})` },
+        {
+          type: "button",
+          class: p.mode === "web" ? "web" : "",
+          "aria-pressed": String(pressed),
+          title: `${p.name} · ${p.mode === "web" ? `web ${p.site}` : p.model} (${MOD}${idx})`,
+        },
         glyph(p.id),
         el("span", { class: "n" }, p.name),
       );
@@ -235,11 +260,18 @@
   async function selectProvider(id) {
     const p = providerOf(id);
     if (!p) return;
-    if (!p.enabled) {
+    if (!p.visible) {
       openSettings("models");
-      toast(`Pre ${p.name} najprv pridaj API kľúč`);
+      toast(p.on ? `Pre ${p.name} najprv pridaj API kľúč alebo ho prepni na web` : `${p.name} je vypnutý – zapni ho v Nastaveniach`);
       return;
     }
+    if (p.mode === "web") {
+      if (askAll) setAskAll(false);
+      showWeb(id);
+      api.setSettings({ provider: id });
+      return;
+    }
+    showChat();
     if (askAll) setAskAll(false);
     const conv = await api.setConvProvider({ convId: current && current.id, provider: id });
     if (current && conv) current.provider = conv.provider;
@@ -276,10 +308,94 @@
     updateSendButton();
   }
 
+  // ---------- webové verzie agentov ----------
+
+  const webState = {};
+
+  function layoutWeb() {
+    if (!webId) return;
+    const r = $("webhost").getBoundingClientRect();
+    api.webLayout({ x: r.left, y: r.top, width: r.width, height: r.height });
+  }
+  new ResizeObserver(layoutWeb).observe($("webhost"));
+  window.addEventListener("resize", layoutWeb);
+
+  function renderWebNav() {
+    const st = (webId && webState[webId]) || {};
+    $("web-back").disabled = !st.canGoBack;
+    $("web-forward").disabled = !st.canGoForward;
+    $("webhost").classList.toggle("loading", !st.loaded || Boolean(st.loading));
+  }
+
+  async function showWeb(id) {
+    const p = providerOf(id);
+    webId = id;
+    document.body.classList.add("web-mode");
+    $("thread").hidden = true;
+    $("composer-wrap").hidden = true;
+    $("webhost").hidden = false;
+    $("webnav").hidden = false;
+    $("web-loading-text").textContent = `Načítava sa ${p ? p.site : ""}…`;
+    renderTitle();
+    renderSwitcher();
+    renderConvs();
+    renderWebNav();
+    layoutWeb();
+    if (sheetOpen()) return; // zobrazí sa po zatvorení Nastavení / Pomocníka
+    const st = await api.webShow(id);
+    if (st) webState[id] = st;
+    layoutWeb();
+    renderWebNav();
+  }
+
+  function showChat() {
+    if (!webId) return;
+    webId = null;
+    api.webShow(null);
+    document.body.classList.remove("web-mode");
+    $("thread").hidden = false;
+    $("composer-wrap").hidden = false;
+    $("webhost").hidden = true;
+    $("webnav").hidden = true;
+    $("web-status").hidden = true;
+    renderTitle();
+    renderSwitcher();
+    renderConvs();
+    renderComposerHint();
+  }
+
+  api.onWebState((st) => {
+    webState[st.id] = st;
+    if (st.id === webId) renderWebNav();
+  });
+
+  let statusTimer = null;
+  function webStatus(text, ms = 4000) {
+    const el2 = $("web-status");
+    el2.textContent = text;
+    el2.hidden = false;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => (el2.hidden = true), ms);
+  }
+  api.onWebDownload((d) => {
+    const msg =
+      d.state === "started" ? `Sťahujem ${d.name}…` : d.state === "completed" ? `Stiahnuté: ${d.name}` : d.state === "cancelled" ? `Zrušené: ${d.name}` : `Sťahovanie zlyhalo: ${d.name}`;
+    if (webId) webStatus(msg, d.state === "started" ? 60000 : 5000);
+    else toast(msg);
+  });
+  api.onWebError((e) => {
+    if (e.id === webId) webStatus(e.message, 8000);
+  });
+
+  for (const [btn, action] of [["web-back", "back"], ["web-forward", "forward"], ["web-reload", "reload"]]) {
+    $(btn).addEventListener("click", () => webId && api.webNav({ id: webId, action }));
+  }
+
   // ---------- vlákno ----------
 
   function renderTitle() {
-    $("conv-title").textContent = current ? current.title : "";
+    const p = webId && providerOf(webId);
+    $("conv-title").textContent = p ? `${p.name} · ${p.site}` : current ? current.title : "";
   }
 
   function isNearBottom() {
@@ -299,7 +415,7 @@
     if (!list.length) {
       wrap.append(
         el("h1", {}, "Vitaj v Agenti 2.0"),
-        el("p", {}, "Claude, ChatGPT, Grok a Gemini v jednom rýchlom okne – priamo cez ich API, bez webových stránok a prihlasovania. Začni pridaním API kľúča."),
+        el("p", {}, "Agentov používaš cez ich webové stránky (prepínač hore). Pre vlastné rozhranie s porovnaním odpovedí a prílohami pridaj API kľúč."),
         el("button", { class: "btn primary", type: "button", onclick: () => openSettings("models") }, "Pridať API kľúč"),
       );
     } else {
@@ -375,7 +491,14 @@
 
   function renderMessage(msg) {
     if (msg.role === "user") {
-      return el("div", { class: "msg user", "data-id": msg.id }, el("div", { class: "bubble" }, msg.text));
+      const files = (msg.attachments || []).length
+        ? el("div", { class: "msg-files" }, ...msg.attachments.map((a) => fileChip(a)))
+        : null;
+      return el(
+        "div",
+        { class: "msg user", "data-id": msg.id },
+        el("div", { class: "user-col" }, files, msg.text ? el("div", { class: "bubble" }, msg.text) : null),
+      );
     }
     if (msg.role === "assistant") {
       const body = el("div", { class: "answer-body", "data-key": `${msg.id}:${msg.provider}` });
@@ -506,13 +629,19 @@
   }
 
   function updateSendButton() {
-    $("send").disabled = !isRunning && (!input.value.trim() || !enabledProviders().length);
+    const ready = attached.length && attached.every((a) => !a.loading);
+    $("send").disabled = !isRunning && ((!input.value.trim() && !ready) || attached.some((a) => a.loading) || !enabledProviders().length);
     $("send").title = isRunning ? `Zastaviť (${MOD}.)` : "Odoslať";
   }
 
   // ---------- akcie ----------
 
-  function newConv() {
+  function newConv(fromWeb) {
+    if (webId && fromWeb) {
+      api.webNav({ id: webId, action: "home" });
+      return;
+    }
+    showChat();
     current = null;
     setRunning(false);
     renderThread();
@@ -523,6 +652,7 @@
   }
 
   async function openConv(id) {
+    showChat();
     const conv = await api.getConv(id);
     if (!conv) {
       await refreshConvs();
@@ -543,14 +673,23 @@
       return;
     }
     const text = input.value.trim();
-    if (!text) return;
+    if (attached.some((a) => a.loading)) return;
+    if (!text && !attached.length) return;
     if (!enabledProviders().length) {
       openSettings("models");
       return;
     }
     try {
-      const conv = await api.send({ convId: current && current.id, text, mode: askAll ? "all" : "single", provider: askAll ? undefined : activeProvider() });
+      const conv = await api.send({
+        convId: current && current.id,
+        text,
+        mode: askAll ? "all" : "single",
+        provider: askAll ? undefined : activeProvider(),
+        attachments: attached.map((a) => a.id),
+      });
       input.value = "";
+      attached = [];
+      renderTray();
       autosize();
       current = conv;
       setRunning(true);
@@ -595,6 +734,135 @@
     }
   }
 
+  // ---------- prílohy ----------
+
+  function sizeLabel(n) {
+    if (n >= 1048576) return `${(n / 1048576).toFixed(1).replace(".", ",")} MB`;
+    return `${Math.max(1, Math.round(n / 1024))} kB`;
+  }
+
+  function fileChip(a, onRemove) {
+    const kindLabel = a.kind === "pdf" ? "PDF" : a.kind === "text" ? "Text" : "Obrázok";
+    const node = a.thumb
+      ? el("div", { class: "file thumb", title: `${a.name} · ${sizeLabel(a.size)}` }, el("img", { src: a.thumb, alt: a.name }))
+      : el(
+          "div",
+          { class: `file doc${a.kind === "pdf" ? " pdf" : ""}`, title: `${a.name}${a.size ? ` · ${sizeLabel(a.size)}` : ""}` },
+          icon("file"),
+          el("div", { class: "file-meta" }, el("span", { class: "file-name" }, a.name), el("span", { class: "file-sub" }, a.loading ? "Pripravuje sa…" : `${kindLabel} · ${sizeLabel(a.size)}`)),
+        );
+    if (a.loading) node.classList.add("loading");
+    if (onRemove) {
+      node.append(el("button", { class: "file-x", type: "button", title: "Odstrániť", "aria-label": `Odstrániť ${a.name}`, onclick: onRemove }, icon("close")));
+    }
+    return node;
+  }
+
+  function renderTray() {
+    const tray = $("tray");
+    tray.hidden = !attached.length;
+    tray.replaceChildren(
+      ...attached.map((a) =>
+        fileChip(a, () => {
+          attached = attached.filter((x) => x !== a);
+          if (a.id) api.discardAttachment(a.id);
+          renderTray();
+          input.focus();
+        }),
+      ),
+    );
+    updateSendButton();
+  }
+
+  function showAttachResult(res) {
+    if (res && res.errors && res.errors.length) toast(res.errors.join("\n"), 5000);
+  }
+
+  async function addFiles(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && f.size !== undefined);
+    if (!files.length) return;
+    const placeholders = files.map((f) => ({ name: f.name || "obrázok", size: f.size, kind: /^image\//.test(f.type) ? "image" : /pdf/.test(f.type) ? "pdf" : "text", loading: true }));
+    attached.push(...placeholders);
+    renderTray();
+    const errors = [];
+    await Promise.all(
+      files.map(async (f, i) => {
+        const ph = placeholders[i];
+        try {
+          if (f.size > 50 * 1048576) throw new Error(`Súbor „${ph.name}“ je príliš veľký (${sizeLabel(f.size)}).`);
+          const data = new Uint8Array(await f.arrayBuffer());
+          const name = f.name || `obrázok-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`;
+          const res = await api.addAttachments([{ name, data }]);
+          errors.push(...res.errors);
+          const meta = res.added[0];
+          if (meta && attached.includes(ph)) Object.assign(ph, meta, { loading: false });
+          else {
+            if (meta) api.discardAttachment(meta.id);
+            attached = attached.filter((x) => x !== ph);
+          }
+        } catch (err) {
+          errors.push(cleanError(err));
+          attached = attached.filter((x) => x !== ph);
+        }
+        renderTray();
+      }),
+    );
+    showAttachResult({ errors });
+    input.focus();
+  }
+
+  $("attach").addEventListener("click", async () => {
+    try {
+      const res = await api.pickAttachments();
+      attached.push(...res.added);
+      renderTray();
+      showAttachResult(res);
+    } catch (err) {
+      toast(cleanError(err));
+    }
+    input.focus();
+  });
+
+  input.addEventListener("paste", (e) => {
+    const files = e.clipboardData && e.clipboardData.files;
+    if (files && files.length) {
+      e.preventDefault();
+      addFiles(files);
+    }
+  });
+
+  // Preťahovanie súborov do okna
+  let dragDepth = 0;
+  const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+  const dropAllowed = () => !sheetOpen() && !webId;
+  const showDrop = (on) => {
+    $("drop").hidden = !on;
+    document.body.classList.toggle("dragging", on);
+  };
+  window.addEventListener("dragenter", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth += 1;
+    if (dropAllowed()) showDrop(true);
+  });
+  window.addEventListener("dragover", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = dropAllowed() ? "copy" : "none";
+  });
+  window.addEventListener("dragleave", (e) => {
+    if (!hasFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) showDrop(false);
+  });
+  window.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    showDrop(false);
+    if (dropAllowed()) addFiles(e.dataTransfer.files);
+  });
+
   // ---------- písanie ----------
 
   function autosize() {
@@ -637,8 +905,72 @@
   const keyDrafts = {}; // otvorené polia na kľúč
   const keyErrors = {};
 
+  // Okná nad aplikáciou (Nastavenia, Pomocník, O aplikácii). Webová stránka agenta je
+  // natívny panel nad oknom, takže kým je niektoré otvorené, stránka sa skryje.
+  const SHEETS = ["about", "help", "settings"];
+  const sheetOpen = () => SHEETS.some((id) => !$(id).hidden);
+  function afterSheetClosed() {
+    if (sheetOpen()) return;
+    if (webId) showWeb(webId);
+    else input.focus();
+  }
+
+  let helpTab = "start";
+  function renderHelp() {
+    for (const b of $("help-tabs").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.tab === helpTab));
+    for (const sec of document.querySelectorAll("[data-help]")) sec.hidden = sec.dataset.help !== helpTab;
+  }
+  function openHelp(tab) {
+    if (tab) helpTab = tab;
+    if (webId) api.webShow(null);
+    $("about").hidden = true;
+    $("help").hidden = false;
+    renderHelp();
+  }
+  function closeHelp() {
+    $("help").hidden = true;
+    afterSheetClosed();
+  }
+  $("help-tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]");
+    if (!b) return;
+    helpTab = b.dataset.tab;
+    renderHelp();
+  });
+  $("help").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-goto]");
+    if (!a) return;
+    e.preventDefault();
+    helpTab = a.dataset.goto;
+    renderHelp();
+  });
+
+  function openAbout() {
+    if (webId) api.webShow(null);
+    $("about-version").textContent = S ? `Verzia ${S.version}` : "";
+    $("about-electron").textContent = S ? S.electron : "";
+    $("about-chrome").textContent = S ? S.chrome : "";
+    $("about-glyphs").replaceChildren(...(S ? S.providers : []).map((p) => el("span", { title: p.name, html: AgentGlyph(p.id) })));
+    $("about").hidden = false;
+  }
+  function closeAbout() {
+    $("about").hidden = true;
+    afterSheetClosed();
+  }
+  $("about-updates").addEventListener("click", () => api.checkUpdates());
+  $("about-help").addEventListener("click", () => openHelp("start"));
+  $("about-site").addEventListener("click", () => api.openExternal("https://github.com/s6f8ws6nmf-wq/Agenti"));
+  $("open-help").addEventListener("click", () => openHelp());
+  for (const id of ["help", "about"]) {
+    $(id).querySelector("[data-close]").addEventListener("click", () => (id === "help" ? closeHelp() : closeAbout()));
+    $(id).addEventListener("mousedown", (e) => {
+      if (e.target === $(id)) id === "help" ? closeHelp() : closeAbout();
+    });
+  }
+
   function openSettings(tab) {
     if (tab) settingsTab = tab;
+    if (webId) api.webShow(null); // stránka by inak prekryla Nastavenia
     $("settings").hidden = false;
     renderSettings();
     // zoznamy modelov sa načítajú až teraz (a najviac raz za deň)
@@ -647,7 +979,7 @@
 
   function closeSettings() {
     $("settings").hidden = true;
-    input.focus();
+    afterSheetClosed();
   }
 
   function selectSeg(container, value) {
@@ -659,7 +991,14 @@
     for (const b of $("settings-tabs").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.tab === settingsTab));
     for (const pane of document.querySelectorAll("[data-pane]")) pane.hidden = pane.dataset.pane !== settingsTab;
 
-    if (settingsTab === "models") renderProviders();
+    if (settingsTab === "models") {
+      const sel = $("start-agent");
+      sel.replaceChildren(
+        el("option", { value: "last", selected: S.startAgent === "last" }, "Naposledy použitého agenta"),
+        ...S.providers.map((p) => el("option", { value: p.id, selected: S.startAgent === p.id }, `${p.name} (${p.mode === "web" ? "web" : "API"})`)),
+      );
+      renderProviders();
+    }
     if (settingsTab === "answers") {
       if (document.activeElement !== $("system")) $("system").value = S.system;
       selectSeg($("effort"), S.effort);
@@ -687,11 +1026,34 @@
       const status = p.hasKey
         ? el("span", { class: "status ok" }, `Kľúč ••••${p.keyTail}`)
         : el("span", { class: "status" }, "Bez kľúča");
-      const sw = el("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(p.hasKey && p.on), "aria-label": `Zapnúť ${p.name}`, disabled: !p.hasKey });
+      const isWeb = p.mode === "web";
+      const usable = isWeb || p.hasKey;
+      const sw = el("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(usable && p.on), "aria-label": `Zapnúť ${p.name}`, disabled: !usable });
       sw.addEventListener("click", async () => applyState(await api.setProvider(p.id, { on: !p.on })));
-
-      const head = el("div", { class: "prov-head" }, glyph(p.id), el("div", {}, el("div", { class: "name" }, `${p.name} `, el("span", { class: "small" }, p.vendor)), status), el("div", { class: "spacer" }), sw);
+      const modeSeg = el(
+        "div",
+        { class: "segmented mode", role: "radiogroup", "aria-label": `${p.name}: spôsob používania` },
+        ...[["web", "Web"], ["api", "API"]].map(([v, label]) =>
+          el("button", { type: "button", "data-v": v, "aria-pressed": String(p.mode === v), title: v === "web" ? `Stránka ${p.site} v okne` : "Vlastné rozhranie cez API kľúč", onclick: async () => p.mode !== v && applyState(await api.setProvider(p.id, { mode: v })) }, label),
+        ),
+      );
+      const statusEl = isWeb ? el("span", { class: "status ok" }, `Web · ${p.site}`) : status;
+      const head = el("div", { class: "prov-head" }, glyph(p.id), el("div", {}, el("div", { class: "name" }, `${p.name} `, el("span", { class: "small" }, p.vendor)), statusEl), el("div", { class: "spacer" }), modeSeg, sw);
       const body = el("div", { class: "prov-body" });
+
+      if (isWeb) {
+        body.append(
+          el("span"),
+          el(
+            "div",
+            { class: "web-note" },
+            `Stránka ${p.site} priamo v okne – prihlásiš sa svojím účtom. `,
+            el("button", { class: "link", type: "button", onclick: () => { closeSettings(); selectProvider(p.id); } }, "Otvoriť"),
+          ),
+        );
+        list.append(el("div", { class: "prov" }, head, body));
+        continue;
+      }
 
       // model
       if (p.hasKey) {
@@ -928,6 +1290,11 @@
     if (await api.exportData()) toast("Rozhovory exportované");
   });
   $("open-data").addEventListener("click", () => api.openData());
+  $("start-agent").addEventListener("change", async () => applyState(await api.setSettings({ startAgent: $("start-agent").value })));
+  $("web-clear").addEventListener("click", async () => {
+    if (await api.webClear()) toast("Odhlásené z webových verzií");
+  });
+
   $("clear").addEventListener("click", async () => {
     if (await api.clearData()) {
       await refreshConvs();
@@ -944,7 +1311,12 @@
   }
 
   function runCommand(name) {
-    if (name === "new") newConv();
+    if (name === "help") openHelp("start");
+    else if (name === "shortcuts") openHelp("keys");
+    else if (name === "trouble") openHelp("trouble");
+    else if (name === "about") openAbout();
+    else if (name === "new") newConv(true);
+    else if (name.startsWith("web:")) webId && api.webNav({ id: webId, action: name.slice(4) });
     else if (name === "settings") ($("settings").hidden ? openSettings() : closeSettings());
     else if (name === "toggle-all") $("ask-all").click();
     else if (name === "stop") current && api.stop(current.id);
@@ -957,7 +1329,7 @@
 
   api.onCommand(runCommand);
   api.onFullscreen((on) => document.body.classList.toggle("fullscreen", on));
-  $("new-chat").addEventListener("click", newConv);
+  $("new-chat").addEventListener("click", () => newConv(true));
   $("toggle-sidebar").addEventListener("click", toggleSidebar);
   $("search").addEventListener("input", (e) => {
     filter = e.target.value;
@@ -965,7 +1337,9 @@
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      if (!$("settings").hidden) closeSettings();
+      if (!$("about").hidden) closeAbout();
+      else if (!$("help").hidden) closeHelp();
+      else if (!$("settings").hidden) closeSettings();
       else if (isRunning && current) api.stop(current.id);
     }
   });
@@ -978,7 +1352,9 @@
     api.onState(applyState);
     await refreshConvs();
     renderThread();
-    if (!enabledProviders().length) openSettings("models");
+    const start = providerOf(S.provider);
+    if (start && start.visible && start.mode === "web") showWeb(start.id);
+    else if (!visibleProviders().length) openSettings("models");
     else input.focus();
   })();
 })();

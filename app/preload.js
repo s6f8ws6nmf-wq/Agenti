@@ -26,6 +26,15 @@ contextBridge.exposeInMainWorld("agenti", {
   choose: invoke("chat:choose"),
   stop: invoke("chat:stop"),
 
+  addAttachments: invoke("attach:add"),
+  discardAttachment: invoke("attach:discard"),
+  pickAttachments: invoke("attach:pick"),
+
+  webShow: invoke("web:show"),
+  webLayout: invoke("web:layout"),
+  webNav: invoke("web:nav"),
+  webClear: invoke("web:clear"),
+
   getUsage: invoke("usage:summary"),
   setPrice: invoke("usage:set-price"),
   clearUsage: invoke("usage:clear"),
@@ -42,4 +51,7 @@ contextBridge.exposeInMainWorld("agenti", {
   onCommand: listen("command"),
   onFullscreen: listen("fullscreen"),
   onUsageAlert: listen("usage:alert"),
+  onWebState: listen("web:state"),
+  onWebDownload: listen("web:download"),
+  onWebError: listen("web:error"),
 });

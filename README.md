@@ -7,8 +7,8 @@ Obe majú rovnakú ikonu a **môžu byť nainštalované naraz** – každá má
 
 | | **Agenti** | **Agenti 2.0** |
 |---|---|---|
-| Čo to je | webové stránky Claude, Grok, ChatGPT a Gemini v jednom okne | vlastné rozhranie, modely priamo cez API |
-| Prihlásenie | tvoj bežný účet (predplatné Pro / Plus …) | API kľúče, platí sa podľa spotreby |
+| Čo to je | webové stránky Claude, Grok, ChatGPT a Gemini v jednom okne | každý agent cez web alebo cez API, vlastné rozhranie s porovnaním a prílohami |
+| Prihlásenie | tvoj bežný účet (predplatné Pro / Plus …) | web: tvoj účet · API: kľúč, platí sa podľa spotreby |
 | Apple Silicon | [Agenti pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-AppleSilicon.zip) | [Agenti 2.0 pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.2.0-AppleSilicon.zip) |
 | Intel | [Agenti pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-Intel.zip) | [Agenti 2.0 pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.2.0-Intel.zip) |
 
@@ -27,14 +27,15 @@ Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
    xattr -cr "/Applications/Agenti 2.0 (Apple Silicon).app"
    ```
 
-**Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.0**
+**Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.1**
 (nová ikona, prihlásenie do Gemini, Nastavenia s krížikom).
+**Agenti 2.0** sa sťahuje vo verzii 2.2.0 a po spustení sa sama aktualizuje na **2.3.0**.
 
 **Mal si nainštalovanú Agenti 2.0.x alebo 2.1.x pod názvom „Agenti“?** Tá sa už neaktualizuje.
 Vymaž ju a stiahni si obe aplikácie zhora. Agenti 2.0 pri prvom spustení prevezme rozhovory
 a prehľad útraty; API kľúče treba z bezpečnostných dôvodov vložiť znova.
 
-## Agenti 1.5.0
+## Agenti 1.5.1
 
 Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepínanie v menu **Agenti** (⌘1–⌘4).
 
@@ -45,7 +46,7 @@ Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepín
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
 - Nová ikona (rovnaká ako Agenti 2.0).
 
-## Agenti 2.0 (2.2.0)
+## Agenti 2.0 (2.3.0)
 
 ### Ako začať
 
@@ -61,6 +62,20 @@ vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke ma
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+### Novinky v 2.3.0
+
+- **Web alebo API** – v Nastavenia → Modely si pri každom agentovi vyberieš:
+  - *Web* – jeho stránka (claude.ai, chatgpt.com, grok.com, gemini.google.com) priamo v okne,
+    prihlásenie tvojím účtom a predplatným. Hore sú šípky späť/dopredu a obnovenie (⌘[ ⌘] ⌘R),
+    stiahnuté súbory idú do priečinka Stiahnuté súbory. Prihlásenie ostáva aj po reštarte.
+  - *API* – vlastné rozhranie s API kľúčom (porovnanie odpovedí, prílohy, útrata).
+  Agent bez API kľúča sa predvolene používa cez web.
+- **Prepínač agentov** hore v okne pre všetkých zapnutých agentov (⌘1–⌘4).
+- **Po spustení aplikácie otvoriť** – naposledy použitého agenta alebo vybraného.
+- **Prílohy** (API) – pretiahni súbory do okna, vlož ⌘V alebo klikni na spinku: obrázky
+  (veľké sa zmenšia), PDF a textové súbory. Grok PDF nečíta.
+- **Pomocník** (⌘? alebo **?** v bočnom paneli) a okno **O aplikácii**.
 
 ### Novinky v 2.2.0
 

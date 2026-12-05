@@ -28,10 +28,15 @@
             <b id="spend-total">0 $</b>
             <i class="spend-bar" id="spend-bar" hidden><i></i></i>
           </button>
+          <div class="side-row">
           <button type="button" class="side-btn" id="open-settings" title="Nastavenia (⌘,)">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 6h8M15 6h1M4 14h1M8 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="6.5" cy="14" r="1.8"/></svg>
             <span>Nastavenia</span>
           </button>
+          <button type="button" class="icon-btn" id="open-help" title="Pomocník (⌘?)" aria-label="Pomocník">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M7.9 7.8a2.2 2.2 0 1 1 3 2.1c-.6.3-.9.8-.9 1.4v.3"/><circle cx="10" cy="14" r=".5" fill="currentColor"/></svg>
+          </button>
+          </div>
         </div>
       </aside>
 
@@ -40,17 +45,34 @@
           <button type="button" class="icon-btn" id="toggle-sidebar" title="Bočný panel (⌘⇧S)" aria-label="Bočný panel">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.8" y="4" width="14.4" height="12" rx="2.6"/><path d="M7.6 4v12"/></svg>
           </button>
+          <div id="webnav" hidden>
+            <button type="button" class="icon-btn" id="web-back" title="Späť (⌘[)" aria-label="Späť">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 6.5 10l5.5 5.5"/></svg>
+            </button>
+            <button type="button" class="icon-btn" id="web-forward" title="Dopredu (⌘])" aria-label="Dopredu">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4.5 5.5 5.5L8 15.5"/></svg>
+            </button>
+            <button type="button" class="icon-btn" id="web-reload" title="Znova načítať (⌘R)" aria-label="Znova načítať">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10a5.5 5.5 0 1 1-1.7-4"/><path d="M14.3 2.8v3.6h-3.6"/></svg>
+            </button>
+          </div>
           <div id="conv-title"></div>
           <div class="spacer"></div>
+          <span id="web-status" hidden></span>
           <div id="switcher" role="tablist" aria-label="Model"></div>
         </header>
 
         <section id="thread" tabindex="-1"></section>
+        <section id="webhost" hidden><div class="web-loading"><span class="spinner"></span><span id="web-loading-text"></span></div></section>
 
         <footer id="composer-wrap">
           <form id="composer" autocomplete="off">
+            <div id="tray" hidden></div>
             <textarea id="input" rows="1" placeholder="Napíš správu…" spellcheck="true"></textarea>
             <div class="composer-row">
+              <button type="button" id="attach" class="icon-btn attach" title="Priložiť súbory – alebo ich pretiahni do okna" aria-label="Priložiť súbory">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 9.5-5.4 5.4a3.6 3.6 0 0 1-5.1-5.1l5.9-5.9a2.4 2.4 0 0 1 3.4 3.4l-5.9 5.9a1.2 1.2 0 0 1-1.7-1.7l5.4-5.4"/></svg>
+              </button>
               <button type="button" id="ask-all" class="chip" aria-pressed="false" title="Opýtať sa všetkých naraz (⌘⇧A)">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1.6"/><rect x="11" y="3" width="6" height="6" rx="1.6"/><rect x="3" y="11" width="6" height="6" rx="1.6"/><rect x="11" y="11" width="6" height="6" rx="1.6"/></svg>
                 <span>Opýtať sa všetkých</span>
@@ -66,6 +88,130 @@
           <div class="foot-note" id="foot-note"></div>
         </footer>
       </main>
+    </div>
+
+    <div id="drop" hidden>
+      <div class="drop-box">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V3.5M6 7.5l4-4 4 4"/><path d="M3.5 12.5v2a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-2"/></svg>
+        <b>Pusti súbory sem</b>
+        <span>Obrázky, PDF a textové súbory sa pridajú k správe</span>
+      </div>
+    </div>
+
+    <div id="help" class="sheet-backdrop" hidden>
+      <div class="sheet help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="sheet-head">
+          <h2 id="help-title">Pomocník</h2>
+          <div class="segmented" id="help-tabs" role="tablist">
+            <button type="button" data-tab="start" aria-selected="true">Začíname</button>
+            <button type="button" data-tab="modes">Web a API</button>
+            <button type="button" data-tab="features">Funkcie</button>
+            <button type="button" data-tab="keys">Skratky</button>
+            <button type="button" data-tab="trouble">Problémy</button>
+          </div>
+          <button type="button" class="icon-btn" data-close title="Zavrieť (Esc)" aria-label="Zavrieť"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg></button>
+        </div>
+        <div class="sheet-body help">
+          <section data-help="start">
+            <h3>Čo je Agenti 2.0</h3>
+            <p>Claude, ChatGPT, Grok a Gemini v jednom okne. Medzi agentmi prepínaš <b>prepínačom hore vpravo</b> alebo skratkami <kbd>⌘1</kbd>–<kbd>⌘4</kbd>.</p>
+            <h3>Prvé kroky</h3>
+            <ol>
+              <li>Otvor <b>Nastavenia → Modely</b> (<kbd>⌘,</kbd>).</li>
+              <li>Pri každom agentovi vyber <b>Web</b> alebo <b>API</b> (rozdiel je v záložke <a href="#" data-goto="modes">Web a API</a>).</li>
+              <li>Pri <b>Web</b> sa prihlás na stránke agenta svojím účtom. Pri <b>API</b> vlož API kľúč.</li>
+              <li>V poli <b>Po spustení aplikácie otvoriť</b> si vyber, ktorý agent sa ukáže po štarte.</li>
+            </ol>
+            <p class="small">Agenta, ktorého nepoužívaš, vypneš prepínačom vpravo – zmizne z prepínača hore.</p>
+          </section>
+          <section data-help="modes" hidden>
+            <div class="cmp">
+              <div>
+                <h3>Web</h3>
+                <ul>
+                  <li>Stránka agenta (claude.ai, chatgpt.com, grok.com, gemini.google.com) priamo v okne.</li>
+                  <li>Prihlásenie tvojím účtom – platí tvoje predplatné (Claude Pro, ChatGPT Plus…), nič navyše.</li>
+                  <li>Všetko, čo vie web: projekty, hlasový režim, nahrávanie súborov.</li>
+                  <li>Navigácia: šípky a obnovenie vľavo hore, <kbd>⌘[</kbd> <kbd>⌘]</kbd> <kbd>⌘R</kbd>.</li>
+                </ul>
+              </div>
+              <div>
+                <h3>API</h3>
+                <ul>
+                  <li>Vlastné rýchle rozhranie Agenti 2.0 s rozhovormi v bočnom paneli.</li>
+                  <li><b>Opýtať sa všetkých</b> – porovnanie odpovedí viacerých modelov naraz.</li>
+                  <li>Prílohy, vlastné pokyny, výber modelu, prehľad útraty.</li>
+                  <li>Platí sa podľa spotreby u poskytovateľa – oddelene od predplatného.</li>
+                </ul>
+              </div>
+            </div>
+            <p class="small">Prepnúť môžeš kedykoľvek v Nastavenia → Modely. API kľúč aj prihlásenie na webe ostanú uložené.</p>
+          </section>
+          <section data-help="features" hidden>
+            <h3>Prílohy (API)</h3>
+            <p>Súbory pretiahni do okna, vlož <kbd>⌘V</kbd> alebo klikni na spinku. Podporované sú obrázky (PNG, JPEG, GIF, WebP), PDF a textové súbory (kód, txt, md, csv, json…). Grok PDF nečíta.</p>
+            <h3>Opýtať sa všetkých (API)</h3>
+            <p><kbd>⌘⇧A</kbd> pošle otázku všetkým agentom s API kľúčom. Pri odpovedi, ktorá sa ti páči, klikni <b>Pokračovať s týmto</b>.</p>
+            <h3>Rozhovory</h3>
+            <p>Bočný panel (<kbd>⌘⇧S</kbd>) s hľadaním (<kbd>⌘F</kbd>). Dvojklik premenuje rozhovor. Export do JSON v Nastavenia → Údaje.</p>
+            <h3>Útrata</h3>
+            <p>Dole v bočnom paneli je útrata za tento mesiac. Kliknutím otvoríš graf, rozpis podľa modelov a mesačný limit s upozornením.</p>
+            <h3>Sťahovanie z webu</h3>
+            <p>Súbory stiahnuté zo stránok agentov sa uložia do priečinka <b>Stiahnuté súbory</b>.</p>
+          </section>
+          <section data-help="keys" hidden>
+            <table class="keys">
+              <tr><td><kbd>⌘1</kbd>–<kbd>⌘4</kbd></td><td>Prepnúť agenta</td></tr>
+              <tr><td><kbd>⌘N</kbd></td><td>Nový rozhovor (na webe nový chat)</td></tr>
+              <tr><td><kbd>⌘⇧A</kbd></td><td>Opýtať sa všetkých</td></tr>
+              <tr><td><kbd>⌘.</kbd></td><td>Zastaviť odpoveď</td></tr>
+              <tr><td><kbd>Enter</kbd> / <kbd>⇧Enter</kbd></td><td>Odoslať / nový riadok (dá sa zmeniť v Nastavenia → Odpovede)</td></tr>
+              <tr><td><kbd>⌘F</kbd></td><td>Hľadať v rozhovoroch</td></tr>
+              <tr><td><kbd>⌘⇧S</kbd></td><td>Bočný panel</td></tr>
+              <tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd> <kbd>⌘R</kbd></td><td>Web: späť, dopredu, znova načítať</td></tr>
+              <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd></td><td>Zväčšiť, zmenšiť, skutočná veľkosť</td></tr>
+              <tr><td><kbd>⌘,</kbd></td><td>Nastavenia</td></tr>
+              <tr><td><kbd>⌘?</kbd></td><td>Pomocník</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>Zavrieť okno Nastavení / Pomocníka</td></tr>
+            </table>
+          </section>
+          <section data-help="trouble" hidden>
+            <h3>Neviem sa prihlásiť do Google (Gemini)</h3>
+            <p>Skús Nastavenia → Údaje → <b>Odhlásiť sa z webových verzií</b> a prihlás sa znova. Prípadne prepni Gemini na API (kľúč zadarmo na aistudio.google.com).</p>
+            <h3>Stránka sa nenačíta alebo stojí</h3>
+            <p><kbd>⌘R</kbd> ju načíta znova. Pomôže aj návrat na úvod agenta: <kbd>⌘N</kbd>.</p>
+            <h3>„Neplatný API kľúč“ alebo „chýba kredit“</h3>
+            <p>Skontroluj kľúč v Nastavenia → Modely (Zmeniť kľúč) a kredit na stránke poskytovateľa.</p>
+            <h3>macOS hlási, že je aplikácia poškodená</h3>
+            <p>V Termináli spusti <code>xattr -cr "/Applications/Agenti 2.0 (Apple Silicon).app"</code> (alebo <code>(Intel)</code>).</p>
+            <h3>Aktualizácie</h3>
+            <p>Agenti 2.0 si novú verziu overuje sama. Ručne: menu Agenti 2.0 → Skontrolovať aktualizácie…</p>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div id="about" class="sheet-backdrop" hidden>
+      <div class="sheet about-sheet" role="dialog" aria-modal="true" aria-labelledby="about-title">
+        <button type="button" class="icon-btn about-x" data-close title="Zavrieť (Esc)" aria-label="Zavrieť"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg></button>
+        <img src="icon.png" alt="" width="96" height="96" />
+        <h2 id="about-title">Agenti 2.0</h2>
+        <div class="about-ver" id="about-version"></div>
+        <p class="about-desc">Claude, ChatGPT, Grok a Gemini v jednom okne – cez ich webové stránky alebo priamo cez API.</p>
+        <div class="about-glyphs" id="about-glyphs"></div>
+        <dl class="about-info">
+          <dt>Electron</dt><dd id="about-electron"></dd>
+          <dt>Chromium</dt><dd id="about-chrome"></dd>
+          <dt>macOS</dt><dd>11 Big Sur a novší · Intel aj Apple Silicon</dd>
+          <dt>Údaje</dt><dd>Rozhovory a kľúče len na tomto Macu</dd>
+        </dl>
+        <div class="about-actions">
+          <button type="button" class="btn" id="about-updates">Skontrolovať aktualizácie</button>
+          <button type="button" class="btn" id="about-help">Pomocník</button>
+          <button type="button" class="btn" id="about-site">Stránka projektu ↗</button>
+        </div>
+        <p class="small about-legal">Symboly agentov sú zjednodušené kresby, nie oficiálne logá. Claude, ChatGPT, Grok a Gemini sú ochranné známky svojich vlastníkov.</p>
+      </div>
     </div>
 
     <div id="settings" class="sheet-backdrop" hidden>
@@ -85,7 +231,11 @@
         </div>
         <div class="sheet-body">
           <section data-pane="models">
-            <p class="lead">Agenti sa s modelmi rozprávajú priamo cez ich API. Ku každému pridaj API kľúč – uloží sa zašifrovaný v Kľúčenke macOS.</p>
+            <div class="start-row">
+              <label for="start-agent">Po spustení aplikácie otvoriť</label>
+              <select id="start-agent"></select>
+            </div>
+            <p class="lead">Každého agenta môžeš používať <b>cez web</b> – jeho stránka priamo v okne, prihlásenie tvojím účtom (predplatné Pro, Plus…), alebo <b>cez API</b> – vlastné rozhranie s API kľúčom uloženým zašifrovane v Kľúčenke macOS.</p>
             <p class="lead rekey" id="rekey" hidden></p>
             <div id="provider-list"></div>
             <p class="small">Používanie API sa platí podľa spotreby u každého poskytovateľa, oddelene od predplatného Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced.</p>
@@ -169,6 +319,10 @@
               <div class="row-item">
                 <div><b>Priečinok s údajmi</b><div class="small">Rozhovory a nastavenia sú uložené len na tomto Macu.</div></div>
                 <button type="button" class="btn" id="open-data">Otvoriť</button>
+              </div>
+              <div class="row-item">
+                <div><b>Odhlásiť sa z webových verzií</b><div class="small">Vymaže prihlásenie a cookies stránok Claude, ChatGPT, Grok a Gemini.</div></div>
+                <button type="button" class="btn" id="web-clear">Odhlásiť…</button>
               </div>
               <div class="row-item">
                 <div><b>Vymazať rozhovory</b><div class="small">API kľúče a nastavenia ostanú.</div></div>
