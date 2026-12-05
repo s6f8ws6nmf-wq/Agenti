@@ -764,11 +764,7 @@ function registerIpc() {
   });
   handle("web:nav", ({ id, action } = {}) => (PROVIDER_IDS.includes(id) ? web.navigate(id, action) : null));
   handle("web:clear", () => web.clearData(mainWindow));
-  handle("downloads:show", () => {
-    downloads.toggle();
-    return downloads.summary();
-  });
-  handle("downloads:summary", () => downloads.summary());
+
 
   // ---------- prílohy ----------
 
@@ -913,7 +909,7 @@ function buildMenu() {
         { label: "Dopredu na stránke", accelerator: "CmdOrCtrl+]", click: () => command("web:forward") },
         { label: "Znova načítať stránku", accelerator: "CmdOrCtrl+R", click: () => command("web:reload") },
         { type: "separator" },
-        { label: "Sťahovanie", accelerator: "Alt+CmdOrCtrl+L", click: () => downloads.toggle() },
+        { label: "Panel Sťahovanie", accelerator: "Alt+CmdOrCtrl+L", click: () => command("downloads:toggle") },
         { type: "separator" },
         { role: "resetZoom", label: "Skutočná veľkosť" },
         { role: "zoomIn", label: "Zväčšiť" },
@@ -1005,7 +1001,7 @@ if (!app.requestSingleInstanceLock()) {
     attachments.init(app.getPath("userData"));
     downloads.init({
       getMainWindow: () => mainWindow,
-      onSummary: (summary) => send("downloads:summary", summary),
+      send,
       retry: (url) => web.downloadURL(url),
     });
     web.init({ getWindow: () => mainWindow, store, notify: send });

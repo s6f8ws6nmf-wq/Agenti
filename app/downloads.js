@@ -1,20 +1,17 @@
-// Sťahovanie súborov zo stránok agentov (režim Web) – samostatné okno „Sťahovanie“
-// s priebehom, pozastavením, zrušením, otvorením a zobrazením vo Finderi.
+// Sťahovanie súborov zo stránok agentov (režim Web). Zoznam s priebehom sa zobrazuje
+// v skrývateľnom bočnom paneli hlavného okna (vykresľuje ho downloads-panel.js).
 // Súbory sa ukladajú do priečinka Stiahnuté súbory.
 
 const fs = require("fs");
 const path = require("path");
-const { app, BrowserWindow, ipcMain, Notification, screen, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, Notification, shell } = require("electron");
 
 let getMainWindow = () => null;
-let onSummary = () => {};
-let win = null;
+let send = () => {};
 const items = new Map(); // id -> záznam
 const reserved = new Set();
 let seq = 0;
 let pushTimer = null;
-let autoCloseTimer = null;
-let touched = false;
 
 const isActive = (state) => state === "progressing" || state === "paused" || state === "stalled";
 
@@ -56,8 +53,7 @@ function push(immediate) {
     pushTimer = null;
     const s = summary();
     updateDock(s);
-    onSummary(s);
-    if (win && !win.isDestroyed()) win.webContents.send("downloads", snapshot());
+    send("downloads:list", { items: snapshot(), summary: s });
   };
   if (immediate) {
     clearTimeout(pushTimer);
@@ -67,92 +63,11 @@ function push(immediate) {
   }
 }
 
-function placement() {
-  const width = 460;
-  const height = 380;
-  let area = screen.getPrimaryDisplay().workArea;
-  let x = area.x + area.width - width - 24;
-  let y = area.y + 24;
-  const main = getMainWindow();
-  if (main && !main.isDestroyed()) {
-    const b = main.getBounds();
-    area = screen.getDisplayMatching(b).workArea;
-    x = Math.min(b.x + b.width - width - 16, area.x + area.width - width);
-    y = Math.max(b.y + 64, area.y);
-  }
-  return { x: Math.round(x), y: Math.round(y), width, height };
-}
-
-// focus: true = otvoril používateľ (zostane), false = otvorilo sa samo pri sťahovaní
-function show(focus = true) {
-  clearTimeout(autoCloseTimer);
-  if (win && !win.isDestroyed()) {
-    if (focus) {
-      touched = true;
-      win.show();
-      win.focus();
-    } else if (!win.isVisible()) win.showInactive();
-    push(true);
-    return;
-  }
-  touched = Boolean(focus);
-  const main = getMainWindow();
-  win = new BrowserWindow({
-    ...placement(),
-    minWidth: 380,
-    minHeight: 220,
-    show: false,
-    title: "Sťahovanie",
-    minimizable: false,
-    fullscreenable: false,
-    parent: main && !main.isDestroyed() ? main : undefined,
-    ...(process.platform === "darwin" ? { vibrancy: "sidebar", visualEffectState: "followWindow", backgroundColor: "#00000000" } : {}),
-    webPreferences: {
-      preload: path.join(__dirname, "downloads-preload.js"),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-    },
-  });
-  win.setMenuBarVisibility(false);
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  win.webContents.on("will-navigate", (e) => e.preventDefault());
-  win.loadFile(path.join(__dirname, "downloads.html"));
-  win.once("ready-to-show", () => {
-    if (!win || win.isDestroyed()) return;
-    if (focus) win.show();
-    else win.showInactive();
-    push(true);
-  });
-  win.on("focus", () => {
-    touched = true;
-    clearTimeout(autoCloseTimer);
-  });
-  win.on("closed", () => {
-    win = null;
-  });
-}
-
-function toggle() {
-  if (win && !win.isDestroyed() && win.isVisible()) win.close();
-  else show(true);
-}
-
-// Okno, ktoré sa otvorilo samo pri sťahovaní (sám sa nikto nepozrel), sa po chvíli zavrie.
-function scheduleAutoClose() {
-  clearTimeout(autoCloseTimer);
-  const list = [...items.values()];
-  if (touched || list.some((d) => isActive(d.state)) || list.some((d) => d.state === "interrupted" && !d.seen)) return;
-  autoCloseTimer = setTimeout(() => {
-    if (win && !win.isDestroyed() && !win.isFocused()) win.close();
-  }, 6000);
-}
-
 // Prázdne okno (about:blank), ktoré stránka otvorila len kvôli sťahovaniu, skryjeme.
 function helperWindowOf(contents) {
   try {
     const w = contents ? BrowserWindow.fromWebContents(contents) : null;
-    if (!w || w.isDestroyed() || w === getMainWindow() || w === win) return null;
+    if (!w || w.isDestroyed() || w === getMainWindow()) return null;
     const url = contents.getURL();
     return !url || url === "about:blank" || /^blob:/i.test(url) ? w : null;
   } catch {
@@ -183,8 +98,8 @@ function track(item, sourceContents) {
     seen: false,
   };
   items.set(entry.id, entry);
-  show(false);
   push(true);
+  send("downloads:started", { id: entry.id }); // panel sa otvorí sám
 
   item.on("updated", (_e, state) => {
     const now = Date.now();
@@ -212,10 +127,9 @@ function track(item, sourceContents) {
     if (popup && !popup.isDestroyed()) popup.destroy();
     if (state !== "cancelled" && Notification.isSupported()) {
       const n = new Notification({ title: state === "completed" ? "Súbor stiahnutý" : "Sťahovanie zlyhalo", body: entry.filename });
-      n.on("click", () => (state === "completed" ? shell.showItemInFolder(savePath) : show(true)));
+      n.on("click", () => (state === "completed" ? shell.showItemInFolder(savePath) : send("command", "downloads:open")));
       n.show();
     }
-    scheduleAutoClose();
   });
 }
 
@@ -245,15 +159,18 @@ let retryDownload = () => {};
 
 function init(options) {
   getMainWindow = options.getMainWindow;
-  onSummary = options.onSummary || (() => {});
+  send = options.send;
   retryDownload = options.retry || (() => {});
-  const fromOwnWindow = (event) => win && !win.isDestroyed() && event.sender === win.webContents;
-  ipcMain.handle("downloads:get", (event) => (fromOwnWindow(event) ? snapshot() : []));
-  ipcMain.handle("downloads:action", (event, payload) => (fromOwnWindow(event) ? action(payload) : []));
+  const fromMain = (event) => {
+    const main = getMainWindow();
+    return main && !main.isDestroyed() && event.sender === main.webContents;
+  };
+  ipcMain.handle("downloads:get", (event) => (fromMain(event) ? { items: snapshot(), summary: summary() } : null));
+  ipcMain.handle("downloads:action", (event, payload) => (fromMain(event) ? action(payload) : []));
 }
 
 function cancelAll() {
   for (const d of items.values()) if (d.item && isActive(d.state)) d.item.cancel();
 }
 
-module.exports = { init, track, show, toggle, summary, cancelAll };
+module.exports = { init, track, summary, cancelAll };

@@ -341,7 +341,7 @@
     renderConvs();
     renderWebNav();
     layoutWeb();
-    renderDownloads(lastDownloads || { count: 0, active: 0, progress: 0 });
+    if (window.DownloadsPanel) window.DownloadsPanel.refresh();
     if (sheetOpen()) return; // zobrazí sa po zatvorení Nastavení / Pomocníka
     const st = await api.webShow(id);
     if (st) webState[id] = st;
@@ -359,7 +359,7 @@
     $("webhost").hidden = true;
     $("webnav").hidden = true;
     $("web-status").hidden = true;
-    renderDownloads(lastDownloads || { count: 0, active: 0, progress: 0 });
+    if (window.DownloadsPanel) window.DownloadsPanel.refresh();
     renderTitle();
     renderSwitcher();
     renderConvs();
@@ -379,20 +379,6 @@
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => (el2.hidden = true), ms);
   }
-  // tlačidlo Sťahovanie hore v okne (s krúžkom priebehu)
-  function renderDownloads(sum) {
-    const b = $("open-downloads");
-    if (!sum) return;
-    b.hidden = !sum.count && !webId;
-    b.classList.toggle("active", sum.active > 0);
-    b.classList.toggle("indeterminate", sum.progress < 0);
-    b.querySelector(".dl-progress").setAttribute("stroke-dasharray", `${Math.round(Math.max(0, sum.progress) * 100)} 100`);
-    b.title = sum.active ? `Sťahovanie – ${sum.active} ${sum.active === 1 ? "súbor" : sum.active < 5 ? "súbory" : "súborov"} (⌥⌘L)` : "Sťahovanie (⌥⌘L)";
-  }
-  let lastDownloads = null;
-  api.onDownloads((sum) => renderDownloads((lastDownloads = sum)));
-  $("open-downloads").addEventListener("click", async () => renderDownloads((lastDownloads = await api.showDownloads())));
-
   api.onWebError((e) => {
     if (e.id === webId) webStatus(e.message, 8000);
   });
@@ -1326,6 +1312,8 @@
     else if (name === "trouble") openHelp("trouble");
     else if (name === "about") openAbout();
     else if (name === "new") newConv(true);
+    else if (name === "downloads:toggle") window.DownloadsPanel.toggle();
+    else if (name === "downloads:open") window.DownloadsPanel.open();
     else if (name.startsWith("web:")) webId && api.webNav({ id: webId, action: name.slice(4) });
     else if (name === "settings") ($("settings").hidden ? openSettings() : closeSettings());
     else if (name === "toggle-all") $("ask-all").click();
@@ -1350,6 +1338,7 @@
       if (!$("about").hidden) closeAbout();
       else if (!$("help").hidden) closeHelp();
       else if (!$("settings").hidden) closeSettings();
+      else if (window.DownloadsPanel.isOpen() && $("dlpanel").contains(document.activeElement)) window.DownloadsPanel.close();
       else if (isRunning && current) api.stop(current.id);
     }
   });

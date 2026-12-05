@@ -6,7 +6,7 @@
     <title>Agenti 2.0</title>
     <link rel="stylesheet" href="app.css" />
   </head>
-  <body>
+  <body class="no-dlpanel">
     <div id="app">
       <aside id="sidebar">
         <div class="side-top drag">
@@ -92,6 +92,27 @@
           <div class="foot-note" id="foot-note"></div>
         </footer>
       </main>
+
+      <aside id="dlpanel" aria-label="Sťahovanie" aria-hidden="true">
+        <div class="dl-head drag">
+          <h2>Sťahovanie</h2>
+          <div class="spacer"></div>
+          <button type="button" class="icon-btn" id="dl-folder" title="Otvoriť priečinok Stiahnuté súbory" aria-label="Otvoriť priečinok">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 8.3v6.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="dl-close" title="Skryť panel (⌥⌘L)" aria-label="Skryť panel">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.8" y="4" width="14.4" height="12" rx="2.6"/><path d="M12.4 4v12"/></svg>
+          </button>
+        </div>
+        <div class="dl-body">
+          <ol id="dl-list"></ol>
+          <p class="dl-empty" id="dl-empty"><b>Zatiaľ nič</b>Súbory stiahnuté zo stránok agentov sa zobrazia tu a uložia sa do priečinka Stiahnuté súbory.</p>
+        </div>
+        <div class="dl-foot">
+          <button type="button" class="link" id="dl-clear" title="Odstrániť dokončené zo zoznamu (súbory ostanú)">Vyčistiť zoznam</button>
+          <span>⌥⌘L skryje panel</span>
+        </div>
+      </aside>
     </div>
 
     <div id="drop" hidden>
@@ -161,7 +182,7 @@
             <h3>Útrata</h3>
             <p>Dole v bočnom paneli je útrata za tento mesiac. Kliknutím otvoríš graf, rozpis podľa modelov a mesačný limit s upozornením.</p>
             <h3>Sťahovanie z webu</h3>
-            <p>Súbory stiahnuté zo stránok agentov sa uložia do priečinka <b>Stiahnuté súbory</b>. Pri sťahovaní sa samo otvorí okno <b>Sťahovanie</b> s priebehom – súbor tam pozastavíš, zrušíš, otvoríš alebo zobrazíš vo Finderi. Kedykoľvek ho otvoríš tlačidlom so šípkou hore vpravo alebo <kbd>⌥⌘L</kbd>.</p>
+            <p>Súbory stiahnuté zo stránok agentov sa uložia do priečinka <b>Stiahnuté súbory</b>. Pri sťahovaní sa vpravo sám otvorí panel <b>Sťahovanie</b> s priebehom – súbor tam pozastavíš, zrušíš, otvoríš alebo zobrazíš vo Finderi. Po dokončení sa panel o 10 sekúnd skryje (ak si naň neklikol). Otvoríš alebo skryješ ho tlačidlom so šípkou hore vpravo alebo <kbd>⌥⌘L</kbd>.</p>
           </section>
           <section data-help="keys" hidden>
             <table class="keys">
@@ -174,7 +195,7 @@
               <tr><td><kbd>⌘⇧S</kbd></td><td>Bočný panel</td></tr>
               <tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd> <kbd>⌘R</kbd></td><td>Web: späť, dopredu, znova načítať</td></tr>
               <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd></td><td>Zväčšiť, zmenšiť, skutočná veľkosť</td></tr>
-              <tr><td><kbd>⌥⌘L</kbd></td><td>Okno Sťahovanie</td></tr>
+              <tr><td><kbd>⌥⌘L</kbd></td><td>Panel Sťahovanie – zobraziť / skryť</td></tr>
               <tr><td><kbd>⌘,</kbd></td><td>Nastavenia</td></tr>
               <tr><td><kbd>⌘?</kbd></td><td>Pomocník</td></tr>
               <tr><td><kbd>Esc</kbd></td><td>Zavrieť okno Nastavení / Pomocníka</td></tr>
@@ -349,5 +370,6 @@
     <script src="node_modules/dompurify/dist/purify.js"></script>
     <script src="glyphs.js"></script>
     <script src="app.js"></script>
+    <script src="downloads-panel.js"></script>
   </body>
 </html>

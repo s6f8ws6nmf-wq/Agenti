@@ -1,21 +1,21 @@
 {
-  "version": "2.4.0",
+  "version": "2.4.1",
   "date": "2026-12-05",
   "notes": [
-    "Okno Sťahovanie (⌥⌘L): priebeh, pozastavenie, zrušenie, otvorenie a zobrazenie vo Finderi pre súbory stiahnuté zo stránok agentov",
-    "Tlačidlo Sťahovanie hore v okne s krúžkom priebehu"
+    "Sťahovanie je teraz skrývateľný bočný panel vpravo v okne (namiesto samostatného okna)",
+    "Pri sťahovaní sa panel otvorí sám, po dokončení sa o 10 s skryje; ručne tlačidlom so šípkou hore vpravo alebo ⌥⌘L"
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.4.0/app.asar",
-      "sha256": "85f7322de2a0c1eb75186150ef47d5d5767a8fb2bfdd18642c2b3abf7012af30",
-      "size": 4100845
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.4.1/app.asar",
+      "sha256": "74e03b948d0b6582bbba5e8c5a05546412c79564ef0954b7def672fd7ff05388",
+      "size": 4099596
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.4.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.4.1/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }

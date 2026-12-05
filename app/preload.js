@@ -34,8 +34,8 @@ contextBridge.exposeInMainWorld("agenti", {
   webLayout: invoke("web:layout"),
   webNav: invoke("web:nav"),
   webClear: invoke("web:clear"),
-  showDownloads: invoke("downloads:show"),
-  getDownloadSummary: invoke("downloads:summary"),
+  getDownloads: invoke("downloads:get"),
+  downloadAction: (id, action) => ipcRenderer.invoke("downloads:action", { id, action }),
 
   getUsage: invoke("usage:summary"),
   setPrice: invoke("usage:set-price"),
@@ -54,6 +54,7 @@ contextBridge.exposeInMainWorld("agenti", {
   onFullscreen: listen("fullscreen"),
   onUsageAlert: listen("usage:alert"),
   onWebState: listen("web:state"),
-  onDownloads: listen("downloads:summary"),
+  onDownloads: listen("downloads:list"),
+  onDownloadStarted: listen("downloads:started"),
   onWebError: listen("web:error"),
 });

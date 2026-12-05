@@ -488,3 +488,53 @@ table.keys td:first-child { width: 42%; white-space: nowrap; }
 .dl-btn.active .dl-arrow { width: 12px; height: 12px; }
 .dl-btn.indeterminate .dl-ring .dl-progress { stroke-dasharray: 25 100; animation: dlspin 1s linear infinite; transform-origin: 12px 12px; }
 @keyframes dlspin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* ---------- bočný panel Sťahovanie (vpravo) ---------- */
+#dlpanel {
+  width: 320px; flex: none; display: flex; flex-direction: column; min-height: 0;
+  background: var(--side-solid); border-left: 1px solid var(--line);
+  transition: margin-right 0.2s ease;
+}
+html.mac #dlpanel { background: var(--side); }
+body.no-dlpanel #dlpanel { margin-right: -320px; visibility: hidden; transition: margin-right 0.2s ease, visibility 0s 0.2s; }
+.dl-head { display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 8px 0 16px; flex: none; }
+.dl-head h2 { margin: 0; font-size: 13.5px; font-weight: 650; }
+.dl-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 10px 10px; }
+#dl-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+#dl-list li { padding: 9px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.dl-top { display: flex; align-items: center; gap: 9px; }
+.dl-icon {
+  flex: none; width: 28px; height: 34px; border-radius: 5px; display: grid; place-items: end center; padding-bottom: 4px;
+  background: var(--active); color: var(--muted); font: 700 8px/1 var(--font); text-transform: uppercase; letter-spacing: 0.02em;
+  overflow: hidden; clip-path: polygon(0 0, 68% 0, 100% 22%, 100% 100%, 0 100%);
+}
+.dl-icon.pdf { background: color-mix(in srgb, #e5484d 22%, var(--surface)); color: #e5484d; }
+.dl-icon.img { background: color-mix(in srgb, #3e8ef7 20%, var(--surface)); color: #3e8ef7; }
+.dl-icon.zip { background: color-mix(in srgb, #a78b5a 25%, var(--surface)); color: #a78b5a; }
+.dl-text { flex: 1; min-width: 0; }
+.dl-name { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
+.dl-meta { margin-top: 2px; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-meta.done { color: var(--ok); }
+.dl-meta.bad { color: var(--danger); }
+.dl-bar { position: relative; height: 4px; margin-top: 8px; border-radius: 99px; background: var(--active); overflow: hidden; }
+.dl-bar[hidden] { display: none; }
+.dl-fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 99px; background: var(--accent); transition: width 0.2s linear; }
+.dl-bar.indeterminate .dl-fill { width: 35%; animation: dlslide 1.2s ease-in-out infinite; }
+.dl-bar.paused .dl-fill { background: var(--faint); }
+@keyframes dlslide { from { left: -35%; } to { left: 100%; } }
+.dl-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; padding-left: 37px; }
+.dl-actions[hidden] { display: none; }
+.dl-act {
+  height: 24px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: transparent;
+  color: var(--ink); font-size: 11.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.dl-act:hover { background: var(--hover); }
+.dl-act.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+.dl-act.quiet { border-color: transparent; color: var(--faint); margin-left: auto; }
+.dl-act.quiet:hover { color: var(--ink); }
+.dl-empty { margin: 40px 14px 0; text-align: center; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.dl-empty[hidden] { display: none; }
+.dl-empty b { display: block; color: var(--ink); font-size: 13px; margin-bottom: 4px; }
+.dl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 16px 11px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--faint); flex: none; }
+.dl-foot .link:disabled { color: var(--faint); cursor: default; text-decoration: none; }
+.dl-btn[aria-pressed="true"] { background: var(--active); color: var(--ink); }
