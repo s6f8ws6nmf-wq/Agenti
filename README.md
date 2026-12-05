@@ -9,8 +9,8 @@ Obe majú rovnakú ikonu a **môžu byť nainštalované naraz** – každá má
 |---|---|---|
 | Čo to je | webové stránky Claude, Grok, ChatGPT a Gemini v jednom okne | každý agent cez web alebo cez API, vlastné rozhranie s porovnaním a prílohami |
 | Prihlásenie | tvoj bežný účet (predplatné Pro / Plus …) | web: tvoj účet · API: kľúč, platí sa podľa spotreby |
-| Apple Silicon | [Agenti pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-AppleSilicon.zip) | [Agenti 2.0 pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.2.0-AppleSilicon.zip) |
-| Intel | [Agenti pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-Intel.zip) | [Agenti 2.0 pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.2.0-Intel.zip) |
+| Apple Silicon | [Agenti pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-AppleSilicon.zip) | [Agenti 2.0 pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.3.0-AppleSilicon.zip) |
+| Intel | [Agenti pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-Intel.zip) | [Agenti 2.0 pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.3.0-Intel.zip) |
 
 Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
@@ -29,7 +29,7 @@ Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
 **Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.1**
 (nová ikona, prihlásenie do Gemini, Nastavenia s krížikom).
-**Agenti 2.0** sa sťahuje vo verzii 2.2.0 a po spustení sa sama aktualizuje na **2.3.0**.
+**Agenti 2.0** sa sťahuje priamo vo verzii **2.3.0**.
 
 **Mal si nainštalovanú Agenti 2.0.x alebo 2.1.x pod názvom „Agenti“?** Tá sa už neaktualizuje.
 Vymaž ju a stiahni si obe aplikácie zhora. Agenti 2.0 pri prvom spustení prevezme rozhovory
