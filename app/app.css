@@ -344,3 +344,37 @@ select:focus, input.text:focus, #system:focus { border-color: color-mix(in srgb,
 
 .ic { display: contents; }
 .ic > svg { width: 14px; height: 14px; flex: none; }
+
+/* ---------- útrata ---------- */
+.spend { position: relative; }
+.spend b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.spend.over b { color: var(--danger); }
+.spend-bar { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--active); overflow: hidden; }
+.spend-bar > i { display: block; height: 100%; background: var(--ok); }
+.spend.warn .spend-bar > i { background: #e0a100; }
+.spend.over .spend-bar > i { background: var(--danger); }
+
+.spend-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.spend-big { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.budget { margin-bottom: 16px; }
+.budget-bar { height: 6px; border-radius: 6px; background: var(--hover); overflow: hidden; margin-bottom: 8px; }
+.budget-bar > i { display: block; height: 100%; width: 0; background: var(--ok); border-radius: 6px; transition: width 0.3s; }
+.budget-bar.warn > i { background: #e0a100; }
+.budget-bar.over > i { background: var(--danger); }
+.budget-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.budget-row label { font-weight: 600; }
+.budget-row input { width: 110px; }
+.days { display: flex; align-items: flex-end; gap: 2px; height: 70px; padding: 6px 0; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.days i { flex: 1; min-height: 2px; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--accent) 75%, transparent); }
+.days i.zero { background: var(--hover); }
+.days i.today { outline: 1px solid var(--accent); outline-offset: 1px; }
+[data-pane="spend"] h3 { font-size: 13px; margin: 0 0 8px; }
+.mrow { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin-bottom: 6px; font-size: 12.5px; }
+.mrow .g { width: 16px; height: 16px; }
+.mrow .mname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mrow .mcost { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.mrow .mdet { grid-column: 2 / -1; color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.mrow .price-edit { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.mrow .price-edit input { width: 70px; height: 24px; }
+.who .cost { margin-left: auto; font-weight: 400; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.msg.assistant .who .cost { margin-left: 4px; }

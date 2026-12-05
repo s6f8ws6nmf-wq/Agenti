@@ -63,6 +63,22 @@
     }
   }
 
+  // ---------- formátovanie ----------
+
+  const nf = (n, d) => n.toLocaleString("sk-SK", { minimumFractionDigits: d, maximumFractionDigits: d });
+  function money(n, precise) {
+    if (!n) return "0 $";
+    if (n < 0.001) return "< 0,001 $";
+    if (precise && n < 1) return `${nf(n, n < 0.1 ? 3 : 2)} $`;
+    if (n < 0.01) return "< 0,01 $";
+    return `${nf(n, 2)} $`;
+  }
+  function tokens(n) {
+    if (n >= 1e6) return `${nf(n / 1e6, 1)} mil.`;
+    if (n >= 1e3) return `${nf(n / 1e3, 1)} tis.`;
+    return String(n);
+  }
+
   // ---------- markdown ----------
 
   marked.use({ gfm: true, breaks: false });
@@ -99,6 +115,7 @@
     S = s;
     document.documentElement.style.setProperty("--fs", `${s.fontSize}px`);
     document.body.classList.toggle("no-sidebar", !s.sidebar);
+    renderSpendButton();
     renderSwitcher();
     renderComposerHint();
     if (!$("settings").hidden) renderSettings();
@@ -299,8 +316,28 @@
     return wrap;
   }
 
-  function whoLine(providerId, model) {
-    return el("div", { class: "who" }, glyph(providerId), el("span", {}, nameOf(providerId)), model ? el("span", { class: "model" }, model) : null);
+  function costLabel(ans) {
+    if (!ans || ans.pending || !ans.usage) return null;
+    const u = ans.usage;
+    const total = u.input + u.cacheRead + u.cacheWrite + u.output;
+    const title =
+      `Vstup: ${tokens(u.input)} tokenov` +
+      (u.cacheRead ? ` · z vyrovnávacej pamäte: ${tokens(u.cacheRead)}` : "") +
+      (u.cacheWrite ? ` · zápis do pamäte: ${tokens(u.cacheWrite)}` : "") +
+      ` · výstup: ${tokens(u.output)}`;
+    const text = typeof ans.cost === "number" ? money(ans.cost, true) : `${tokens(total)} tokenov`;
+    return el("span", { class: "cost", title }, text);
+  }
+
+  function whoLine(providerId, model, ans) {
+    return el(
+      "div",
+      { class: "who" },
+      glyph(providerId),
+      el("span", {}, nameOf(providerId)),
+      model ? el("span", { class: "model" }, model) : null,
+      costLabel(ans),
+    );
   }
 
   function fillAnswer(body, ans) {
@@ -343,7 +380,7 @@
     if (msg.role === "assistant") {
       const body = el("div", { class: "answer-body", "data-key": `${msg.id}:${msg.provider}` });
       fillAnswer(body, msg);
-      const node = el("div", { class: "msg assistant", "data-id": msg.id }, whoLine(msg.provider, msg.model), body, answerActions(msg, msg));
+      const node = el("div", { class: "msg assistant", "data-id": msg.id }, whoLine(msg.provider, msg.model, msg), body, answerActions(msg, msg));
       return node;
     }
     if (msg.role === "compare") {
@@ -369,7 +406,7 @@
           foot.append(el("button", { class: "btn small primary", type: "button", onclick: () => choose(msg.id, ans.provider) }, "Pokračovať s týmto"));
         }
         foot.append(el("div", { class: "spacer" }), answerActions(msg, ans));
-        grid.append(el("div", { class: `card${msg.chosen === ans.provider ? " chosen" : ""}` }, whoLine(ans.provider, ans.model), body, foot));
+        grid.append(el("div", { class: `card${msg.chosen === ans.provider ? " chosen" : ""}` }, whoLine(ans.provider, ans.model, ans), body, foot));
       }
       wrap.append(grid);
       return wrap;
@@ -632,6 +669,7 @@
       selectSeg($("appearance"), S.appearance);
       selectSeg($("font-size"), S.fontSize);
     }
+    if (settingsTab === "spend") renderSpend();
     if (settingsTab === "data") {
       $("version").textContent = S.version;
       $("about").textContent = `Electron ${S.electron} · funguje od macOS 11 Big Sur`;
@@ -710,6 +748,150 @@
       list.append(el("div", { class: "prov" }, head, body));
     }
   }
+
+  // ---------- útrata ----------
+
+  function budgetClass(total, budget) {
+    if (!budget) return "";
+    return total >= budget ? "over" : total >= budget * 0.8 ? "warn" : "";
+  }
+
+  function renderSpendButton() {
+    if (!S) return;
+    const b = $("spend");
+    $("spend-total").textContent = money(S.monthCost);
+    b.classList.remove("warn", "over");
+    const cls = budgetClass(S.monthCost, S.budget);
+    if (cls) b.classList.add(cls);
+    $("spend-bar").hidden = !S.budget;
+    if (S.budget) $("spend-bar").firstElementChild.style.width = `${Math.min(100, (S.monthCost / S.budget) * 100)}%`;
+    b.title = S.budget ? `Útrata tento mesiac: ${money(S.monthCost)} z ${money(S.budget)}` : `Útrata tento mesiac: ${money(S.monthCost)}`;
+  }
+
+  let spendMonth = null;
+  let spendSeq = 0;
+  const openPrice = new Set();
+
+  const MONTHS = ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"];
+  const monthLabel = (k) => `${MONTHS[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`;
+
+  async function renderSpend() {
+    const seq = ++spendSeq;
+    const d = await api.getUsage(spendMonth);
+    if (seq !== spendSeq) return;
+    spendMonth = d.month;
+
+    const sel = $("sp-month");
+    sel.replaceChildren(...d.months.map((m) => el("option", { value: m, selected: m === d.month }, monthLabel(m))));
+    $("sp-total").textContent = money(d.total);
+    const requests = d.models.reduce((a, m) => a + m.requests, 0);
+    $("sp-sub").textContent =
+      `${monthLabel(d.month)} · ${requests} ${requests === 1 ? "odpoveď" : requests >= 2 && requests <= 4 ? "odpovede" : "odpovedí"}` +
+      (d.saved >= 0.005 ? ` · vyrovnávacia pamäť ušetrila ${money(d.saved)}` : "");
+
+    // limit
+    const bar = $("sp-budget-bar");
+    bar.className = `budget-bar ${budgetClass(d.total, d.budget)}`;
+    bar.firstElementChild.style.width = d.budget ? `${Math.min(100, (d.total / d.budget) * 100)}%` : "0";
+    if (document.activeElement !== $("sp-budget")) $("sp-budget").value = d.budget ? nf(d.budget, 2) : "";
+
+    // dni v mesiaci
+    const [y, mo] = d.month.split("-").map(Number);
+    const count = new Date(y, mo, 0).getDate();
+    const vals = [];
+    for (let i = 1; i <= count; i++) vals.push(d.days[`${d.month}-${String(i).padStart(2, "0")}`] || 0);
+    const max = Math.max(...vals, 0.0001);
+    const now = new Date();
+    const today = now.getFullYear() === y && now.getMonth() + 1 === mo ? now.getDate() : 0;
+    $("sp-days").replaceChildren(
+      ...vals.map((v, i) =>
+        el("i", { class: `${v ? "" : "zero"}${i + 1 === today ? " today" : ""}`, style: `height:${v ? Math.max(4, (v / max) * 100) : 3}%`, title: `${i + 1}. ${MONTHS[mo - 1].slice(0, 3)}: ${money(v, true)}` }),
+      ),
+    );
+
+    // modely
+    const box = $("sp-models");
+    box.replaceChildren();
+    if (!d.models.length) box.append(el("div", { class: "empty-list" }, "Tento mesiac zatiaľ žiadna spotreba"));
+    for (const m of d.models) {
+      const det = el(
+        "div",
+        { class: "mdet" },
+        el("span", {}, `${m.requests}× · vstup ${tokens(m.input + m.cacheWrite)}`),
+        m.cacheRead ? el("span", {}, `z pamäte ${tokens(m.cacheRead)}`) : null,
+        el("span", {}, `výstup ${tokens(m.output)}`),
+        m.price ? el("span", {}, `${nf(m.price.in, 2)} / ${nf(m.price.out, 2)} $ za 1M${m.price.custom ? " (vlastná)" : ""}`) : null,
+      );
+      const editable = m.provider !== "claude" || (m.price && m.price.custom) || !m.price;
+      if (editable && !openPrice.has(m.model)) {
+        det.append(
+          el("button", { class: "link", type: "button", onclick: () => { openPrice.add(m.model); renderSpend(); } }, m.price ? "Upraviť cenu" : "Zadať cenu"),
+        );
+      }
+      const row = el(
+        "div",
+        { class: "mrow" },
+        glyph(m.provider),
+        el("span", { class: "mname", title: m.model }, m.model),
+        el("span", { class: "mcost" }, m.priced ? money(m.cost) : "—"),
+        det,
+      );
+      if (openPrice.has(m.model)) {
+        const pin = el("input", { class: "text", inputmode: "decimal", placeholder: "vstup", value: m.price ? nf(m.price.in, 2) : "" });
+        const pout = el("input", { class: "text", inputmode: "decimal", placeholder: "výstup", value: m.price ? nf(m.price.out, 2) : "" });
+        const pc = el("input", { class: "text", inputmode: "decimal", placeholder: "z pamäte", value: m.price && m.price.custom && m.price.cacheRead !== m.price.in ? nf(m.price.cacheRead, 2) : "" });
+        const save = el("button", { class: "btn small primary", type: "button" }, "Uložiť");
+        save.addEventListener("click", async () => {
+          try {
+            await api.setPrice(m.model, { in: pin.value, out: pout.value, cacheRead: pc.value });
+            openPrice.delete(m.model);
+            renderSpend();
+          } catch (err) {
+            toast(cleanError(err));
+          }
+        });
+        const edit = el("div", { class: "price-edit" }, "USD za 1M tokenov:", pin, pout, pc, save);
+        if (m.price && m.price.custom) {
+          edit.append(el("button", { class: "link", type: "button", onclick: async () => { await api.setPrice(m.model, null); openPrice.delete(m.model); renderSpend(); } }, "Zrušiť vlastnú cenu"));
+        }
+        edit.append(el("button", { class: "link", type: "button", onclick: () => { openPrice.delete(m.model); renderSpend(); } }, "Zavrieť"));
+        const prov = providerOf(m.provider);
+        const priceUrl = { chatgpt: "https://openai.com/api/pricing/", grok: "https://docs.x.ai/docs/models", gemini: "https://ai.google.dev/gemini-api/docs/pricing" }[m.provider];
+        if (priceUrl) edit.append(el("button", { class: "link", type: "button", onclick: () => api.openExternal(priceUrl) }, `Cenník ${prov ? prov.vendor : ""} ↗`));
+        row.append(edit);
+      }
+      box.append(row);
+    }
+  }
+
+  $("sp-month").addEventListener("change", (e) => {
+    spendMonth = e.target.value;
+    renderSpend();
+  });
+  const saveBudget = async () => {
+    const raw = $("sp-budget").value.trim().replace(/\s/g, "").replace(",", ".");
+    const v = raw === "" ? 0 : Number(raw);
+    if (!Number.isFinite(v) || v < 0) {
+      toast("Limit zadaj ako číslo, napr. 20");
+      return;
+    }
+    applyState(await api.setSettings({ budget: v }));
+    toast(v ? `Mesačný limit: ${money(v)}` : "Limit vypnutý");
+  };
+  $("sp-budget").addEventListener("keydown", (e) => e.key === "Enter" && $("sp-budget").blur());
+  $("sp-budget").addEventListener("change", saveBudget);
+  $("sp-clear").addEventListener("click", async () => {
+    if (await api.clearUsage()) renderSpend();
+  });
+  $("spend").addEventListener("click", () => openSettings("spend"));
+  api.onUsageAlert(({ level, total, budget }) => {
+    toast(
+      level >= 100
+        ? `Prekročil si mesačný limit: ${money(total)} z ${money(budget)}`
+        : `Útrata dosiahla 80 % limitu: ${money(total)} z ${money(budget)}`,
+      7000,
+    );
+  });
 
   $("settings-tabs").addEventListener("click", (e) => {
     const b = e.target.closest("button");

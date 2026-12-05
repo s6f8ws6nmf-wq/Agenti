@@ -181,7 +181,9 @@ async function streamClaude({ key, model, system, messages, effort, signal }, on
     content: m.raw && m.raw.provider === "claude" && m.raw.model === model ? m.raw.content : m.text,
   }));
 
-  const params = { model, max_tokens: 64000, messages: history };
+  // cache_control na úrovni požiadavky = automatické ukladanie histórie do vyrovnávacej
+  // pamäte; ďalšia správa v rozhovore potom platí za zopakovanú históriu len zlomok ceny.
+  const params = { model, max_tokens: 64000, messages: history, cache_control: { type: "ephemeral" } };
   if (system) params.system = system;
   if (effort && claudeSupportsEffort(model)) params.output_config = { effort };
 
@@ -213,9 +215,16 @@ async function streamClaude({ key, model, system, messages, effort, signal }, on
     .filter((b) => b.type === "text")
     .map((b) => b.text)
     .join("");
+  const u = final.usage || {};
   const result = {
     text,
     model: final.model || model,
+    usage: {
+      input: u.input_tokens || 0,
+      cacheRead: u.cache_read_input_tokens || 0,
+      cacheWrite: u.cache_creation_input_tokens || 0,
+      output: u.output_tokens || 0,
+    },
     raw: { provider: "claude", model: final.model || model, content: final.content },
   };
   if (final.stop_reason === "refusal") {
@@ -248,14 +257,21 @@ async function streamOpenAI(providerId, { key, model, system, messages, signal }
   if (system) msgs.push({ role: "system", content: system });
   for (const m of normalize(messages)) msgs.push({ role: m.role, content: m.text });
 
-  let res;
-  try {
-    res = await fetch(`${baseOf(providerId)}/chat/completions`, {
+  const post = (withUsage) =>
+    fetch(`${baseOf(providerId)}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model, messages: msgs, stream: true }),
+      body: JSON.stringify({ model, messages: msgs, stream: true, ...(withUsage ? { stream_options: { include_usage: true } } : {}) }),
       signal,
     });
+  let res;
+  try {
+    res = await post(true);
+    // ak by server nepoznal stream_options, skúsime to bez počítania tokenov
+    if (res.status === 400) {
+      const body = await res.clone().text();
+      if (/stream_options|include_usage/i.test(body)) res = await post(false);
+    }
   } catch (err) {
     if (signal && signal.aborted) throw err;
     throw new ProviderError(friendlyError(providerId, 0), 0);
@@ -265,6 +281,7 @@ async function streamOpenAI(providerId, { key, model, system, messages, signal }
   let text = "";
   let finish = null;
   let servedModel = model;
+  let usage = null;
   for await (const data of sseEvents(res, signal)) {
     if (data === "[DONE]") break;
     let j;
@@ -275,6 +292,7 @@ async function streamOpenAI(providerId, { key, model, system, messages, signal }
     }
     if (j.error) throw new ProviderError(friendlyError(providerId, 0, j.error.message || JSON.stringify(j.error)));
     if (j.model) servedModel = j.model;
+    if (j.usage) usage = j.usage;
     const choice = j.choices && j.choices[0];
     if (!choice) continue;
     const delta = choice.delta && choice.delta.content;
@@ -285,6 +303,15 @@ async function streamOpenAI(providerId, { key, model, system, messages, signal }
     if (choice.finish_reason) finish = choice.finish_reason;
   }
   const result = { text, model: servedModel };
+  if (usage) {
+    const cached = (usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0;
+    result.usage = {
+      input: Math.max(0, (usage.prompt_tokens || 0) - cached),
+      cacheRead: cached,
+      cacheWrite: 0,
+      output: usage.completion_tokens || 0,
+    };
+  }
   if (finish === "length") result.notice = "Odpoveď bola skrátená – dosiahla maximálnu dĺžku.";
   if (finish === "content_filter") result.notice = "Odpoveď zastavil filter obsahu.";
   return result;
@@ -331,6 +358,7 @@ async function streamGemini({ key, model, system, messages, signal }, onText) {
   let text = "";
   let finish = null;
   let blocked = null;
+  let usage = null;
   for await (const data of sseEvents(res, signal)) {
     let j;
     try {
@@ -339,6 +367,7 @@ async function streamGemini({ key, model, system, messages, signal }, onText) {
       continue;
     }
     if (j.error) throw new ProviderError(friendlyError("gemini", j.error.code, j.error.message));
+    if (j.usageMetadata) usage = j.usageMetadata;
     if (j.promptFeedback && j.promptFeedback.blockReason) blocked = j.promptFeedback.blockReason;
     const cand = j.candidates && j.candidates[0];
     if (!cand) continue;
@@ -352,6 +381,15 @@ async function streamGemini({ key, model, system, messages, signal }, onText) {
     if (cand.finishReason) finish = cand.finishReason;
   }
   const result = { text, model };
+  if (usage) {
+    const cached = usage.cachedContentTokenCount || 0;
+    result.usage = {
+      input: Math.max(0, (usage.promptTokenCount || 0) - cached),
+      cacheRead: cached,
+      cacheWrite: 0,
+      output: (usage.candidatesTokenCount || 0) + (usage.thoughtsTokenCount || 0),
+    };
+  }
   if (blocked) result.notice = `Gemini požiadavku zablokoval (${blocked}).`;
   else if (finish === "MAX_TOKENS") result.notice = "Odpoveď bola skrátená – dosiahla maximálnu dĺžku.";
   else if (finish && !["STOP", "FINISH_REASON_UNSPECIFIED"].includes(finish) && !text) result.notice = `Gemini odpoveď zastavil (${finish}).`;

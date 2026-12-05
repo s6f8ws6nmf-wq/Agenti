@@ -21,6 +21,13 @@
         </div>
         <nav id="convs" aria-label="Rozhovory"></nav>
         <div class="side-bottom">
+          <button type="button" class="side-btn spend" id="spend" title="Prehľad útraty">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 16V9M8 16V5M12 16v-5M16 16V7"/></svg>
+            <span>Tento mesiac</span>
+            <span class="spacer"></span>
+            <b id="spend-total">0 $</b>
+            <i class="spend-bar" id="spend-bar" hidden><i></i></i>
+          </button>
           <button type="button" class="side-btn" id="open-settings" title="Nastavenia (⌘,)">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 6h8M15 6h1M4 14h1M8 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="6.5" cy="14" r="1.8"/></svg>
             <span>Nastavenia</span>
@@ -69,6 +76,7 @@
             <button type="button" data-tab="models" aria-selected="true">Modely</button>
             <button type="button" data-tab="answers">Odpovede</button>
             <button type="button" data-tab="look">Vzhľad</button>
+            <button type="button" data-tab="spend">Útrata</button>
             <button type="button" data-tab="data">Údaje</button>
           </div>
           <button type="button" class="icon-btn" id="close-settings" title="Zavrieť (Esc)" aria-label="Zavrieť">
@@ -126,6 +134,29 @@
                 <button type="button" data-v="18">Najväčšie</button>
               </div>
             </div>
+          </section>
+
+          <section data-pane="spend" hidden>
+            <div class="spend-head">
+              <div>
+                <div class="spend-big" id="sp-total">0 $</div>
+                <div class="small" id="sp-sub"></div>
+              </div>
+              <select id="sp-month" aria-label="Mesiac"></select>
+            </div>
+            <div class="budget">
+              <div class="budget-bar" id="sp-budget-bar"><i></i></div>
+              <div class="budget-row">
+                <label for="sp-budget">Mesačný limit</label>
+                <input class="text" id="sp-budget" inputmode="decimal" placeholder="bez limitu" />
+                <span class="small">USD · upozorní pri 80 % a 100 %</span>
+              </div>
+            </div>
+            <div class="days" id="sp-days" aria-label="Útrata po dňoch"></div>
+            <h3>Podľa modelu</h3>
+            <div id="sp-models"></div>
+            <p class="small">Odhad podľa cenníka z počtu tokenov, ktoré vrátilo API. Presnú sumu vidíš vo fakturácii poskytovateľa – tam si nastav aj pevný limit útraty. Claude si históriu rozhovoru ukladá do vyrovnávacej pamäte, takže ďalšie správy v rozhovore sú lacnejšie; OpenAI, xAI a Google to robia automaticky.</p>
+            <button type="button" class="btn danger" id="sp-clear">Vymazať prehľad…</button>
           </section>
 
           <section data-pane="data" hidden>

@@ -22,7 +22,8 @@ Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
    xattr -cr "/Applications/Agenti (Apple Silicon).app"
    ```
 
-Ak už máš Agenti 1.1 alebo novší, verzia 2.0 príde sama ako automatická aktualizácia.
+Ak už máš Agenti 1.1 alebo novší, najnovšia verzia príde sama ako automatická aktualizácia
+(aj stiahnutá 2.0.0 sa po spustení sama aktualizuje).
 
 ## Ako začať
 
@@ -38,6 +39,18 @@ vlož API kľúč. Agenti ho overí a uloží zašifrovaný v Kľúčenke macOS:
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+## Novinky v 2.1.0
+
+- **Prehľad útraty** – v bočnom paneli vidíš útratu za tento mesiac, kliknutím sa otvorí
+  **Nastavenia → Útrata**: celková suma, graf po dňoch, rozpis podľa modelov (tokeny aj cena)
+  a výber staršieho mesiaca. Pri každej odpovedi je malým písmom jej cena.
+- **Mesačný limit** – Agenti upozorní pri 80 % a 100 % zadanej sumy.
+- **Lacnejšie dlhé rozhovory s Claude** – história rozhovoru sa ukladá do vyrovnávacej pamäte
+  Anthropic; opakovane posielaná história potom pri Opus 5.5 stojí 0,20 $ namiesto 4 $ za milión tokenov.
+  Prehľad ukazuje, koľko sa takto ušetrilo.
+- Ceny Claude sú zabudované. Pri ChatGPT, Grok a Gemini sa zobrazujú tokeny; cenu modelu
+  si doplníš jedným klikom (**Zadať cenu**, s odkazom na cenník) a prehľad sa prepočíta aj spätne.
 
 ## Novinky v 2.0.0
 

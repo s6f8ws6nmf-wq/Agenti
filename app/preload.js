@@ -26,6 +26,10 @@ contextBridge.exposeInMainWorld("agenti", {
   choose: invoke("chat:choose"),
   stop: invoke("chat:stop"),
 
+  getUsage: invoke("usage:summary"),
+  setPrice: invoke("usage:set-price"),
+  clearUsage: invoke("usage:clear"),
+
   checkUpdates: invoke("app:check-updates"),
   openExternal: invoke("app:open-external"),
   openData: invoke("app:open-data"),
@@ -37,4 +41,5 @@ contextBridge.exposeInMainWorld("agenti", {
   onUpdate: listen("chat:update"),
   onCommand: listen("command"),
   onFullscreen: listen("fullscreen"),
+  onUsageAlert: listen("usage:alert"),
 });

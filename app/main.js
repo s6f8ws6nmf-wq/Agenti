@@ -8,6 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const providers = require("./providers");
 const updater = require("./updater");
+const usage = require("./usage");
 
 const IS_MAC = process.platform === "darwin";
 const PROVIDER_IDS = providers.PROVIDERS.map((p) => p.id);
@@ -33,6 +34,9 @@ const DEFAULTS = {
   enabled: {}, // { grok: false }
   modelCache: {}, // { claude: { at, ids } }
   sidebar: true,
+  budget: 0, // mesačný limit útraty v USD (0 = bez limitu)
+  budgetWarned: "", // "YYYY-MM:80" alebo "YYYY-MM:100"
+  prices: {}, // vlastné ceny modelov { model: { in, out, cacheRead } } v USD za 1M tokenov
 };
 
 let settings = { ...DEFAULTS };
@@ -48,7 +52,8 @@ function loadSettings() {
   if (!APPEARANCES.includes(settings.appearance)) settings.appearance = DEFAULTS.appearance;
   if (!EFFORTS.includes(settings.effort)) settings.effort = DEFAULTS.effort;
   if (!PROVIDER_IDS.includes(settings.provider)) settings.provider = "claude";
-  for (const k of ["keys", "models", "enabled", "modelCache"]) {
+  if (!Number.isFinite(settings.budget) || settings.budget < 0) settings.budget = 0;
+  for (const k of ["keys", "models", "enabled", "modelCache", "prices"]) {
     if (!settings[k] || typeof settings[k] !== "object") settings[k] = {};
   }
 }
@@ -124,6 +129,8 @@ function publicState() {
     effort: settings.effort,
     provider: settings.provider,
     sidebar: settings.sidebar,
+    budget: settings.budget,
+    monthCost: usage.monthTotal(settings.prices),
     encryption: safeStorage.isEncryptionAvailable(),
     providers: providers.PROVIDERS.map((p) => ({
       id: p.id,
@@ -304,6 +311,12 @@ async function runAnswer(conv, providerId, target, history, msgId) {
     else delete target.raw;
     if (result.notice) target.notice = result.notice;
     delete target.error;
+    if (result.usage) {
+      const entry = usage.record(providerId, target.model, result.usage);
+      target.usage = result.usage;
+      target.cost = entry ? usage.costOf(entry, settings.prices) : null;
+      setImmediate(afterUsage);
+    }
   } catch (err) {
     clearTimeout(flushTimer);
     flush();
@@ -326,7 +339,15 @@ async function runAnswer(conv, providerId, target, history, msgId) {
       convId: conv.id,
       msgId: msgId,
       provider: providerId,
-      patch: { pending: false, text: target.text, model: target.model, notice: target.notice || null, error: target.error || null },
+      patch: {
+        pending: false,
+        text: target.text,
+        model: target.model,
+        notice: target.notice || null,
+        error: target.error || null,
+        usage: target.usage || null,
+        cost: target.cost === undefined ? null : target.cost,
+      },
       running: running.has(conv.id),
     });
   }
@@ -350,6 +371,23 @@ function startCompare(conv, providerIds, uptoIndex) {
   conv.messages.splice(uptoIndex, 0, msg);
   const runs = msg.answers.map((a) => () => runAnswer(conv, a.provider, a, historyFor(conv, a.provider, a.model, uptoIndex), msg.id));
   return { msg, run: () => Promise.all(runs.map((r) => r())) };
+}
+
+// ---------- útrata ----------
+
+function afterUsage() {
+  broadcastState();
+  if (!settings.budget) return;
+  const month = usage.monthKey(Date.now());
+  const total = usage.monthTotal(settings.prices);
+  const level = total >= settings.budget ? 100 : total >= settings.budget * 0.8 ? 80 : 0;
+  if (!level) return;
+  const mark = `${month}:${level}`;
+  // upozorniť len raz za mesiac na každú hranicu (80 % a 100 %)
+  if (settings.budgetWarned === mark || (level === 80 && settings.budgetWarned === `${month}:100`)) return;
+  settings.budgetWarned = mark;
+  saveSettings();
+  send("usage:alert", { level, total, budget: settings.budget });
 }
 
 // ---------- IPC ----------
@@ -380,6 +418,10 @@ function registerIpc() {
     if (EFFORTS.includes(patch.effort)) settings.effort = patch.effort;
     if (PROVIDER_IDS.includes(patch.provider)) settings.provider = patch.provider;
     if (typeof patch.sidebar === "boolean") settings.sidebar = patch.sidebar;
+    if (Number.isFinite(patch.budget) && patch.budget >= 0 && patch.budget < 1e6) {
+      settings.budget = Math.round(patch.budget * 100) / 100;
+      settings.budgetWarned = "";
+    }
     saveSettings();
     broadcastState();
     return publicState();
@@ -517,6 +559,8 @@ function registerIpc() {
       delete a.error;
       delete a.notice;
       delete a.raw;
+      delete a.usage;
+      delete a.cost;
       saveConv(conv, true);
       setImmediate(() => runAnswer(conv, a.provider, a, historyFor(conv, a.provider, a.model, i), msg.id));
     }
@@ -549,6 +593,42 @@ function registerIpc() {
   });
 
   handle("chat:stop", (convId) => stopConv(convId));
+
+  handle("usage:summary", (month) => {
+    const m = typeof month === "string" && /^\d{4}-\d{2}$/.test(month) ? month : undefined;
+    return { ...usage.summary(settings.prices, m), budget: settings.budget };
+  });
+
+  handle("usage:set-price", (model, price) => {
+    model = String(model || "").slice(0, 200);
+    if (!model) return null;
+    const num = (v) => (v === "" || v === null || v === undefined ? NaN : Number(String(v).replace(",", ".")));
+    if (!price) delete settings.prices[model];
+    else {
+      const p = { in: num(price.in), out: num(price.out), cacheRead: num(price.cacheRead) };
+      if (!Number.isFinite(p.in) || !Number.isFinite(p.out) || p.in < 0 || p.out < 0) throw new Error("Zadaj ceny ako čísla");
+      if (!Number.isFinite(p.cacheRead)) delete p.cacheRead;
+      settings.prices[model] = p;
+    }
+    saveSettings();
+    broadcastState();
+    return true;
+  });
+
+  handle("usage:clear", async () => {
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      message: "Vymazať prehľad útraty?",
+      detail: "Odstráni sa záznam spotreby tokenov. Rozhovory ostanú. Skutočnú útratu vždy vidíš aj v konzole poskytovateľa.",
+      buttons: ["Vymazať", "Zrušiť"],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (response !== 0) return false;
+    usage.clear();
+    broadcastState();
+    return true;
+  });
 
   handle("app:check-updates", () => updater.check(true));
   handle("app:open-external", (url) => openExternalSafe(url));
@@ -743,6 +823,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     loadSettings();
+    usage.init(app.getPath("userData"));
     loadIndex();
     applyAppearance();
     registerIpc();
@@ -763,6 +844,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("before-quit", () => {
     for (const id of running.keys()) stopConv(id);
     flushWrites();
+    usage.flush();
     clearTimeout(saveTimer);
     try {
       fs.writeFileSync(settingsPath(), JSON.stringify(settings, null, 2), { mode: 0o600 });
