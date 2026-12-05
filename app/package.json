@@ -1,8 +1,13 @@
 {
   "name": "agenti",
   "productName": "Agenti",
-  "version": "1.4.2",
+  "version": "2.0.0",
   "private": true,
   "main": "main.js",
-  "description": "Jedno okno pre Claude, Grok, ChatGPT a Gemini. Bez adresného riadku."
+  "description": "Claude, ChatGPT, Grok a Gemini v jednom okne – priamo cez ich API.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
+    "dompurify": "3.5.1",
+    "marked": "18.4.0"
+  }
 }

@@ -1,749 +1,656 @@
-const { app, BrowserWindow, WebContentsView, Menu, Notification, ipcMain, nativeImage, nativeTheme, shell, session, screen } = require("electron");
+// Agenti 2.0 – vlastné rozhranie, ktoré sa s modelmi (Claude, ChatGPT, Grok,
+// Gemini) rozpráva priamo cez ich API. Žiadne webové stránky, žiadne
+// prihlasovanie cez prehliadač.
+
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, safeStorage, shell } = require("electron");
 const fs = require("fs");
 const path = require("path");
-const security = require("./security");
+const crypto = require("crypto");
+const providers = require("./providers");
 const updater = require("./updater");
 
+const IS_MAC = process.platform === "darwin";
+const PROVIDER_IDS = providers.PROVIDERS.map((p) => p.id);
+const APPEARANCES = ["system", "light", "dark"];
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+const MODEL_CACHE_MS = 24 * 60 * 60 * 1000;
 
-const AGENTS = [
-  { id: "claude", name: "Claude", url: "https://claude.ai/" },
-  { id: "grok", name: "Grok", url: "https://grok.com/" },
-  { id: "chatgpt", name: "ChatGPT", url: "https://chatgpt.com/" },
-  { id: "gemini", name: "Gemini", url: "https://gemini.google.com/app" },
-];
-
-const AGENT_IDS = AGENTS.map((agent) => agent.id);
+if (process.env.AGENTI_USERDATA) app.setPath("userData", process.env.AGENTI_USERDATA);
 
 let mainWindow = null;
-let siteView = null; // stránka agenta (ľavá časť okna)
-let panelView = null; // bočný stĺpec Sťahovanie / Nastavenia (pravá časť)
-let toolbarView = null; // sklenený panel nástrojov hore
-let panelOpen = false;
-let panelTab = "downloads";
-const PANEL_WIDTH = 340;
-const TOOLBAR_HEIGHT = 52;
-const IS_MAC = process.platform === "darwin";
-const UI_QUERY = { glass: IS_MAC ? "1" : "0", traffic: IS_MAC ? "1" : "0" };
-let order = AGENT_IDS.slice();
-let activeId = AGENT_IDS[0];
 
-function settingsPath() {
-  return path.join(app.getPath("userData"), "settings.json");
-}
+// ---------- nastavenia ----------
 
-function sanitizeOrder(input) {
-  const clean = [];
-  const seen = new Set();
-  if (Array.isArray(input)) {
-    for (const id of input) {
-      if (AGENT_IDS.includes(id) && !seen.has(id)) {
-        seen.add(id);
-        clean.push(id);
-      }
-    }
-  }
-  for (const id of AGENT_IDS) {
-    if (!seen.has(id)) clean.push(id);
-  }
-  return clean;
-}
+const DEFAULTS = {
+  appearance: "dark",
+  fontSize: 14,
+  sendKey: "enter", // "enter" | "mod-enter"
+  system: "",
+  effort: "medium",
+  provider: "claude",
+  keys: {}, // { claude: { enc: "base64", plain?: false, tail: "abcd" } }
+  models: {}, // { claude: "claude-opus-5-5" }
+  enabled: {}, // { grok: false }
+  modelCache: {}, // { claude: { at, ids } }
+  sidebar: true,
+};
 
-let settingsData = {};
+let settings = { ...DEFAULTS };
+const settingsPath = () => path.join(app.getPath("userData"), "settings.json");
 
-function readSettings() {
+function loadSettings() {
   try {
-    settingsData = JSON.parse(fs.readFileSync(settingsPath(), "utf8")) || {};
+    const raw = JSON.parse(fs.readFileSync(settingsPath(), "utf8"));
+    settings = { ...DEFAULTS, ...raw };
   } catch {
-    settingsData = {};
+    settings = { ...DEFAULTS };
   }
-  order = sanitizeOrder(settingsData.order);
-  if (!order.includes(activeId)) activeId = order[0];
+  if (!APPEARANCES.includes(settings.appearance)) settings.appearance = DEFAULTS.appearance;
+  if (!EFFORTS.includes(settings.effort)) settings.effort = DEFAULTS.effort;
+  if (!PROVIDER_IDS.includes(settings.provider)) settings.provider = "claude";
+  for (const k of ["keys", "models", "enabled", "modelCache"]) {
+    if (!settings[k] || typeof settings[k] !== "object") settings[k] = {};
+  }
 }
 
-function writeSettings() {
-  settingsData.order = order;
-  fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
-  fs.writeFileSync(settingsPath(), JSON.stringify(settingsData));
-}
-
-// Jednoduché úložisko pre ďalšie nastavenia (povolenia, preskočená verzia)
-const store = {
-  get: (key) => settingsData[key],
-  set: (key, value) => {
-    settingsData[key] = value;
+let saveTimer = null;
+function saveSettings() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
     try {
-      writeSettings();
-    } catch {}
+      fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
+      fs.writeFileSync(settingsPath(), JSON.stringify(settings, null, 2), { mode: 0o600 });
+    } catch (err) {
+      console.error("Nastavenia sa nepodarilo uložiť:", err);
+    }
+  }, 150);
+}
+
+// jednoduché rozhranie pre updater.js
+const store = {
+  get: (k) => settings[k],
+  set: (k, v) => {
+    settings[k] = v;
+    saveSettings();
   },
 };
 
-function agentById(id) {
-  return AGENTS.find((agent) => agent.id === id) ?? AGENTS[0];
+// ---------- API kľúče (macOS Kľúčenka cez safeStorage) ----------
+
+function encryptKey(key) {
+  if (safeStorage.isEncryptionAvailable()) {
+    return { enc: safeStorage.encryptString(key).toString("base64"), plain: false };
+  }
+  // Len mimo macOS bez šifrovania (napr. testy na Linuxe)
+  return { enc: Buffer.from(key, "utf8").toString("base64"), plain: true };
 }
 
-// ---------- Vzhľad: systémový / svetlý / tmavý ----------
-const APPEARANCES = ["system", "light", "dark"];
-const DEFAULT_APPEARANCE = "dark";
-
-function appearance() {
-  const value = settingsData.appearance;
-  return APPEARANCES.includes(value) ? value : DEFAULT_APPEARANCE;
+function getKey(id) {
+  const k = settings.keys[id];
+  if (!k || !k.enc) return "";
+  try {
+    const buf = Buffer.from(k.enc, "base64");
+    return k.plain ? buf.toString("utf8") : safeStorage.decryptString(buf);
+  } catch {
+    return "";
+  }
 }
 
-function solidColor() {
-  return nativeTheme.shouldUseDarkColors ? "#1f1f21" : "#f2f1ee";
+function hasKey(id) {
+  return Boolean(settings.keys[id] && settings.keys[id].enc);
+}
+
+function isEnabled(id) {
+  return hasKey(id) && settings.enabled[id] !== false;
+}
+
+function modelFor(id) {
+  const chosen = settings.models[id];
+  if (chosen) return chosen;
+  const cache = settings.modelCache[id];
+  const p = providers.byId[id];
+  return providers.pickDefault(id, cache && cache.ids) || p.defaultModel || "";
+}
+
+function publicState() {
+  return {
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    platform: process.platform,
+    appearance: settings.appearance,
+    fontSize: settings.fontSize,
+    sendKey: settings.sendKey,
+    system: settings.system,
+    effort: settings.effort,
+    provider: settings.provider,
+    sidebar: settings.sidebar,
+    encryption: safeStorage.isEncryptionAvailable(),
+    providers: providers.PROVIDERS.map((p) => ({
+      id: p.id,
+      name: p.name,
+      vendor: p.vendor,
+      keyUrl: p.keyUrl,
+      keyHint: p.keyHint,
+      hasKey: hasKey(p.id),
+      keyTail: hasKey(p.id) ? settings.keys[p.id].tail || "" : "",
+      enabled: isEnabled(p.id),
+      on: settings.enabled[p.id] !== false,
+      model: modelFor(p.id),
+      models: (settings.modelCache[p.id] && settings.modelCache[p.id].ids) || p.fallbackModels,
+    })),
+  };
+}
+
+function broadcastState() {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("state", publicState());
 }
 
 function applyAppearance() {
-  // themeSource riadi prefers-color-scheme vo všetkých oknách aj sklo macOS
-  nativeTheme.themeSource = appearance();
-  const solid = solidColor();
-  if (mainWindow && !mainWindow.isDestroyed() && !IS_MAC) mainWindow.setBackgroundColor(solid);
-  for (const view of [toolbarView, panelView]) {
-    if (view && !IS_MAC) view.setBackgroundColor(solid);
-  }
-  if (siteView) siteView.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1f1f21" : "#ffffff");
+  nativeTheme.themeSource = settings.appearance;
 }
 
-function setAppearance(value) {
-  if (!APPEARANCES.includes(value)) return;
-  settingsData.appearance = value;
+// ---------- rozhovory ----------
+
+const convDir = () => path.join(app.getPath("userData"), "conversations");
+const convPath = (id) => path.join(convDir(), `${id}.json`);
+const indexPath = () => path.join(convDir(), "index.json");
+const validId = (id) => typeof id === "string" && /^[a-z0-9-]{8,64}$/.test(id);
+
+let index = []; // [{ id, title, updatedAt, provider }]
+const convCache = new Map();
+
+function loadIndex() {
   try {
-    writeSettings();
-  } catch {}
-  applyAppearance();
-  broadcast();
-}
-
-function snapshot() {
-  return { order, activeId, agents: AGENTS, panelOpen, panelTab, appearance: appearance() };
-}
-
-function sendPanel(channel, value) {
-  for (const view of [panelView, toolbarView]) {
-    if (view && !view.webContents.isDestroyed()) view.webContents.send(channel, value);
+    index = JSON.parse(fs.readFileSync(indexPath(), "utf8"));
+    if (!Array.isArray(index)) index = [];
+  } catch {
+    index = [];
   }
 }
 
-function navState() {
-  const site = siteContents();
-  return {
-    canGoBack: Boolean(site && site.navigationHistory.canGoBack()),
-    canGoForward: Boolean(site && site.navigationHistory.canGoForward()),
-    loading: Boolean(site && site.isLoading()),
-    fullscreen: Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()),
-  };
+function writeJson(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 });
+  fs.renameSync(tmp, file);
 }
 
-function sendNav() {
-  sendPanel("nav", navState());
-}
-
-function broadcast() {
-  sendPanel("state", snapshot());
-  buildMenu();
-}
-
-function siteContents() {
-  return siteView && !siteView.webContents.isDestroyed() ? siteView.webContents : null;
-}
-
-function showAgent(id) {
-  const agent = agentById(id);
-  activeId = agent.id;
-  if (!mainWindow || mainWindow.isDestroyed()) createMain();
-  mainWindow.setTitle(agent.name);
-  siteView.webContents.loadURL(agent.url);
-  broadcast();
-}
-
-function openExternal(url) {
-  security.openExternalSafe(url);
-}
-
-const isInAppUrl = security.isInAppUrl;
-
-function safeFileName(name) {
-  const cleaned = String(name || "subor")
-    .replace(/[/\\?%*:|"<>]/g, "_")
-    .replace(/\s+/g, " ")
-    .trim();
-  return cleaned || "subor";
-}
-
-function uniqueDownloadPath(filename) {
-  const dir = app.getPath("downloads");
-  fs.mkdirSync(dir, { recursive: true });
-  const safe = safeFileName(filename);
-  const ext = path.extname(safe);
-  const base = path.basename(safe, ext);
-  let target = path.join(dir, safe);
-  let index = 2;
-  while (fs.existsSync(target) || reservedPaths.has(target)) {
-    target = path.join(dir, `${base} ${index}${ext}`);
-    index += 1;
-  }
-  return target;
-}
-
-// ---------- Sťahovanie ----------
-
-const downloads = new Map();
-let downloadSeq = 0;
-let pushTimer = null;
-let autoCloseTimer = null;
-let panelOpenedByDownload = false;
-let panelTouched = false;
-
-const reservedPaths = new Set();
-
-function isActiveState(state) {
-  return state === "progressing" || state === "paused" || state === "stalled";
-}
-
-function downloadView(entry) {
-  return {
-    id: entry.id,
-    filename: entry.filename,
-    url: entry.url,
-    received: entry.received,
-    total: entry.total,
-    speed: entry.speed,
-    state: entry.state,
-    startedAt: entry.startedAt,
-  };
-}
-
-function downloadsSnapshot() {
-  return Array.from(downloads.values())
-    .sort((a, b) => b.startedAt - a.startedAt)
-    .map(downloadView);
-}
-
-function updateDockProgress() {
-  const active = Array.from(downloads.values()).filter((d) => isActiveState(d.state));
-  if (app.dock) app.dock.setBadge(active.length ? String(active.length) : "");
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  if (!active.length) {
-    mainWindow.setProgressBar(-1);
-    return;
-  }
-  const total = active.reduce((sum, d) => sum + (d.total || 0), 0);
-  const received = active.reduce((sum, d) => sum + d.received, 0);
-  if (active.some((d) => !d.total) || total <= 0) {
-    mainWindow.setProgressBar(2, { mode: "indeterminate" });
-  } else {
-    mainWindow.setProgressBar(Math.min(received / total, 1));
-  }
-}
-
-function pushDownloads(immediate) {
-  const send = () => {
-    pushTimer = null;
-    updateDockProgress();
-    sendPanel("downloads", downloadsSnapshot());
-  };
-  if (immediate) {
-    clearTimeout(pushTimer);
-    send();
-  } else if (!pushTimer) {
-    pushTimer = setTimeout(send, 150);
-  }
-}
-
-function scheduleAutoClose() {
-  clearTimeout(autoCloseTimer);
-  const busy = Array.from(downloads.values()).some((d) => isActiveState(d.state));
-  const failed = Array.from(downloads.values()).some((d) => d.state === "interrupted" && !d.seen);
-  // panel sám zatvoríme len ak ho otvorilo sťahovanie a používateľ s ním nerobil
-  if (busy || failed || !panelOpenedByDownload || panelTouched) return;
-  autoCloseTimer = setTimeout(() => {
-    if (panelOpen && panelTab === "downloads" && panelOpenedByDownload && !panelTouched) closePanel();
-  }, 10000);
-}
-
-function isHelperWindow(win) {
-  return (
-    win &&
-    !win.isDestroyed() &&
-    win !== mainWindow
-  );
-}
-
-function enableDownloads() {
-  session.defaultSession.on("will-download", (_event, item, sourceContents) => {
-    const savePath = uniqueDownloadPath(item.getFilename());
-    reservedPaths.add(savePath);
-    item.setSavePath(savePath);
-
-    // Okno, ktoré vzniklo len kvôli sťahovaniu (about:blank / blob:), skryjeme
-    // a zavrieme po dokončení, aby nezostalo prázdne okno.
-    let popup = null;
+const pendingWrites = new Map();
+function saveConv(conv, immediate = false) {
+  conv.updatedAt = Date.now();
+  convCache.set(conv.id, conv);
+  const entry = { id: conv.id, title: conv.title, updatedAt: conv.updatedAt, provider: conv.provider };
+  index = [entry, ...index.filter((c) => c.id !== conv.id)];
+  const write = () => {
+    pendingWrites.delete(conv.id);
     try {
-      popup = sourceContents ? BrowserWindow.fromWebContents(sourceContents) : null;
-    } catch {
-      popup = null;
+      writeJson(convPath(conv.id), conv);
+      writeJson(indexPath(), index);
+    } catch (err) {
+      console.error("Rozhovor sa nepodarilo uložiť:", err);
     }
-    if (isHelperWindow(popup)) {
-      popup.__agentiDownload = true;
-      popup.hide();
-    } else {
-      popup = null;
-    }
-
-    const entry = {
-      id: ++downloadSeq,
-      item,
-      filename: path.basename(savePath),
-      savePath,
-      url: item.getURL(),
-      received: 0,
-      total: item.getTotalBytes(),
-      speed: 0,
-      state: "progressing",
-      startedAt: Date.now(),
-      lastBytes: 0,
-      lastTime: Date.now(),
-      seen: false,
-    };
-    downloads.set(entry.id, entry);
-    if (!panelOpen) {
-      openPanel("downloads");
-      panelOpenedByDownload = true;
-      panelTouched = false;
-    } else if (panelTab !== "downloads") {
-      setPanelTab("downloads");
-    }
-    pushDownloads(true);
-
-    item.on("updated", (_e, state) => {
-      const now = Date.now();
-      entry.received = item.getReceivedBytes();
-      entry.total = item.getTotalBytes();
-      const dt = (now - entry.lastTime) / 1000;
-      if (dt >= 0.5) {
-        const instant = (entry.received - entry.lastBytes) / dt;
-        entry.speed = entry.speed ? entry.speed * 0.6 + instant * 0.4 : instant;
-        entry.lastBytes = entry.received;
-        entry.lastTime = now;
-      }
-      if (state === "interrupted") entry.state = "stalled";
-      else entry.state = item.isPaused() ? "paused" : "progressing";
-      pushDownloads(false);
-    });
-
-    item.once("done", (_done, state) => {
-      entry.received = item.getReceivedBytes();
-      entry.total = item.getTotalBytes() || entry.received;
-      entry.speed = 0;
-      entry.state = state; // completed | cancelled | interrupted
-      entry.item = null;
-      reservedPaths.delete(savePath);
-      pushDownloads(true);
-      if (popup && !popup.isDestroyed()) popup.destroy();
-
-      if (Notification.isSupported() && state !== "cancelled") {
-        const note = new Notification({
-          title: state === "completed" ? "Súbor stiahnutý" : "Sťahovanie zlyhalo",
-          body: entry.filename,
-        });
-        note.on("click", () => {
-          if (state === "completed") shell.showItemInFolder(savePath);
-          else openPanel("downloads", { focus: true });
-        });
-        note.show();
-      }
-      scheduleAutoClose();
-    });
-  });
+  };
+  clearTimeout(pendingWrites.get(conv.id));
+  if (immediate) write();
+  else pendingWrites.set(conv.id, setTimeout(write, 400));
 }
 
-ipcMain.handle("downloads:get", () => downloadsSnapshot());
-
-ipcMain.handle("downloads:action", (_event, payload) => {
-  const id = payload && Number(payload.id);
-  const action = payload && payload.action;
-  const entry = downloads.get(id);
-  if (action === "clear") {
-    for (const [key, d] of downloads) if (!isActiveState(d.state)) downloads.delete(key);
-  } else if (action === "folder") {
-    shell.openPath(app.getPath("downloads"));
-  } else if (entry) {
-    entry.seen = true;
-    if (action === "cancel" && entry.item) entry.item.cancel();
-    else if (action === "pause" && entry.item && !entry.item.isPaused()) entry.item.pause();
-    else if (action === "resume" && entry.item && entry.item.canResume()) entry.item.resume();
-    else if (action === "reveal" && fs.existsSync(entry.savePath)) shell.showItemInFolder(entry.savePath);
-    else if (action === "open" && fs.existsSync(entry.savePath)) shell.openPath(entry.savePath);
+function flushWrites() {
+  for (const [id, t] of pendingWrites) {
+    clearTimeout(t);
+    const conv = convCache.get(id);
+    if (conv) {
+      try {
+        writeJson(convPath(id), conv);
+      } catch {
+        /* nič */
+      }
+    }
   }
-  pushDownloads(true);
-  return downloadsSnapshot();
-});
-
-function attachSiteBehavior(contents) {
-  contents.setWindowOpenHandler(({ url }) => {
-    if (!isInAppUrl(url)) {
-      openExternal(url);
-      return { action: "deny" };
-    }
-    return {
-      action: "allow",
-      overrideBrowserWindowOptions: {
-        width: 520,
-        height: 760,
-        show: false,
-        autoHideMenuBar: true,
-        backgroundColor: "#f6f5f3",
-        webPreferences: {
-          nodeIntegration: false,
-          contextIsolation: true,
-          sandbox: true,
-          webSecurity: true,
-          safeDialogs: true,
-        },
-      },
-    };
-  });
-  contents.on("will-navigate", (event, url) => {
-    if (isInAppUrl(url)) return;
-    event.preventDefault();
-    // nezabezpečené http a iné odkazy otvoríme radšej v systémovom prehliadači
-    openExternal(url);
-  });
-  contents.on("did-create-window", (child) => {
-    attachSiteBehavior(child.webContents);
-    // Okno ukážeme až keď je jasné, že nejde o sťahovanie súboru.
-    let shown = false;
-    const reveal = () => {
-      if (shown || child.isDestroyed() || child.__agentiDownload) return;
-      shown = true;
-      child.show();
-    };
-    child.webContents.on("did-navigate", (_e, url) => {
-      if (/^https?:/i.test(url)) setTimeout(reveal, 250);
-    });
-    child.once("ready-to-show", () => setTimeout(reveal, 900));
-    setTimeout(reveal, 2500);
-  });
-}
-
-function windowStatePath() {
-  return path.join(app.getPath("userData"), "window.json");
-}
-
-function readWindowState() {
+  pendingWrites.clear();
   try {
-    const parsed = JSON.parse(fs.readFileSync(windowStatePath(), "utf8"));
-    const width = Number(parsed.width);
-    const height = Number(parsed.height);
-    if (width < 760 || height < 520) return null;
-    const state = {
-      width: Math.round(width),
-      height: Math.round(height),
-      maximized: Boolean(parsed.maximized),
-    };
-    if (Number.isFinite(parsed.x)) state.x = Math.round(parsed.x);
-    if (Number.isFinite(parsed.y)) state.y = Math.round(parsed.y);
-    return state;
+    writeJson(indexPath(), index);
+  } catch {
+    /* nič */
+  }
+}
+
+function getConv(id) {
+  if (!validId(id)) return null;
+  if (convCache.has(id)) return convCache.get(id);
+  try {
+    const conv = JSON.parse(fs.readFileSync(convPath(id), "utf8"));
+    convCache.set(id, conv);
+    return conv;
   } catch {
     return null;
   }
 }
 
-function placeOnScreen(state) {
-  const fallback = { width: 1280, height: 840, maximized: false };
-  if (!state) return fallback;
-  const maximized = Boolean(state.maximized);
-  if (!Number.isFinite(state.x) || !Number.isFinite(state.y)) {
-    const area = screen.getPrimaryDisplay().workArea;
-    return {
-      width: Math.min(state.width, area.width),
-      height: Math.min(state.height, area.height),
-      maximized,
-    };
+function newId() {
+  return crypto.randomUUID();
+}
+
+function makeTitle(text) {
+  const t = String(text).replace(/\s+/g, " ").trim();
+  return t.length > 60 ? `${t.slice(0, 57)}…` : t || "Nový rozhovor";
+}
+
+// História pre konkrétneho poskytovateľa a model (až po správu `uptoIndex`, bez nej).
+function historyFor(conv, providerId, model, uptoIndex = conv.messages.length) {
+  const out = [];
+  for (const m of conv.messages.slice(0, uptoIndex)) {
+    if (m.role === "user") out.push({ role: "user", text: m.text });
+    else if (m.role === "assistant") {
+      if (m.error || !m.text) continue;
+      out.push({ role: "assistant", text: m.text, raw: m.raw && m.raw.provider === providerId && m.raw.model === model ? m.raw : null });
+    } else if (m.role === "compare") {
+      const ok = m.answers.filter((a) => !a.error && a.text);
+      const pick =
+        ok.find((a) => a.provider === m.chosen) || ok.find((a) => a.provider === providerId) || ok[0];
+      if (pick) {
+        out.push({ role: "assistant", text: pick.text, raw: pick.raw && pick.raw.provider === providerId && pick.raw.model === model ? pick.raw : null });
+      }
+    }
   }
-  const displays = screen.getAllDisplays();
-  const visible = displays.some((display) => {
-    const area = display.workArea;
-    return (
-      state.x < area.x + area.width - 80 &&
-      state.x + state.width > area.x + 80 &&
-      state.y < area.y + area.height - 80 &&
-      state.y + 40 > area.y
-    );
-  });
-  if (!visible) {
-    const area = screen.getPrimaryDisplay().workArea;
-    return {
-      width: Math.min(state.width, area.width),
-      height: Math.min(state.height, area.height),
-      maximized,
-    };
-  }
-  return state;
+  return out;
 }
 
-let saveTimer = null;
+// ---------- odosielanie ----------
 
-function saveWindowState() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  const maximized = mainWindow.isMaximized();
-  const bounds = maximized ? mainWindow.getNormalBounds() : mainWindow.getBounds();
-  fs.mkdirSync(path.dirname(windowStatePath()), { recursive: true });
-  fs.writeFileSync(
-    windowStatePath(),
-    JSON.stringify({
-      x: bounds.x,
-      y: bounds.y,
-      width: bounds.width,
-      height: bounds.height,
-      maximized,
-    }),
-  );
+const running = new Map(); // convId -> Set<AbortController>
+
+function send(channel, payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
 }
 
-function scheduleSave() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveWindowState, 200);
-}
+async function runAnswer(conv, providerId, target, history, msgId) {
+  // target: objekt odpovede, do ktorého sa píše (assistant správa alebo položka compare)
+  const key = getKey(providerId);
+  const model = target.model;
+  const controller = new AbortController();
+  if (!running.has(conv.id)) running.set(conv.id, new Set());
+  running.get(conv.id).add(controller);
+  target.text = "";
+  target.pending = true;
+  send("chat:update", { convId: conv.id, msgId: msgId, provider: providerId, patch: { pending: true, text: "" } });
 
-const SITE_PREFERENCES = {
-  nodeIntegration: false,
-  contextIsolation: true,
-  sandbox: true,
-  webSecurity: true,
-  safeDialogs: true,
-  spellcheck: true,
-};
-
-function layout() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  const { width, height } = mainWindow.getContentBounds();
-  const top = TOOLBAR_HEIGHT;
-  const panelWidth = panelOpen ? Math.min(PANEL_WIDTH, Math.max(0, width - 420)) : 0;
-  if (toolbarView) toolbarView.setBounds({ x: 0, y: 0, width, height: top });
-  // stránka vyplní celé okno pod panelom nástrojov (bez okrajov a zaoblenia)
-  if (siteView) siteView.setBounds({ x: 0, y: top, width: Math.max(0, width - panelWidth), height: Math.max(0, height - top) });
-  if (panelView) panelView.setBounds({ x: width - panelWidth, y: top, width: panelWidth, height: Math.max(0, height - top) });
-}
-
-function setPanelTab(tab) {
-  panelTab = tab === "settings" ? "settings" : "downloads";
-  sendPanel("panel:tab", panelTab);
-  broadcast();
-}
-
-function openPanel(tab, options = {}) {
-  if (!mainWindow || mainWindow.isDestroyed()) createMain();
-  clearTimeout(autoCloseTimer);
-  panelOpenedByDownload = false;
-  panelTouched = Boolean(options.focus);
-  setPanelTab(tab);
-  if (!panelOpen) {
-    panelOpen = true;
-    mainWindow.contentView.addChildView(panelView);
-    layout();
-  }
-  pushDownloads(true);
-  broadcast();
-  if (options.focus) panelView.webContents.focus();
-}
-
-function closePanel() {
-  clearTimeout(autoCloseTimer);
-  if (!panelOpen) return;
-  panelOpen = false;
-  panelOpenedByDownload = false;
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.contentView.removeChildView(panelView);
-    layout();
-    const site = siteContents();
-    if (site) site.focus();
-  }
-  broadcast();
-}
-
-function togglePanel(tab) {
-  if (!tab) {
-    if (panelOpen) closePanel();
-    else openPanel(panelTab, { focus: true });
-    return;
-  }
-  if (panelOpen && panelTab === tab) closePanel();
-  else openPanel(tab, { focus: true });
-}
-
-function createMain() {
-  readSettings();
-  activeId = order[0];
-  panelOpen = false;
-  const saved = placeOnScreen(readWindowState());
-  const options = {
-    width: saved.width,
-    height: saved.height,
-    minWidth: 760,
-    minHeight: 520,
-    show: false,
-    title: agentById(activeId).name,
-    backgroundColor: solidColor(),
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+  let pendingDelta = "";
+  let flushTimer = null;
+  const flush = () => {
+    flushTimer = null;
+    if (!pendingDelta) return;
+    send("chat:delta", { convId: conv.id, msgId: msgId, provider: providerId, delta: pendingDelta });
+    pendingDelta = "";
   };
-  if (IS_MAC) {
-    // natívne sklo macOS pod celým oknom, bez klasického titulkového pruhu
-    Object.assign(options, {
-      titleBarStyle: "hiddenInset",
-      trafficLightPosition: { x: 18, y: 18 },
-      vibrancy: "under-window",
-      visualEffectState: "followWindow",
-      backgroundColor: "#00000000",
+
+  try {
+    if (!key) throw new providers.ProviderError(`${providers.byId[providerId].name}: chýba API kľúč. Pridaj ho v Nastaveniach.`);
+    if (!model) throw new providers.ProviderError(`${providers.byId[providerId].name}: nie je vybraný model. Vyber ho v Nastaveniach.`);
+    const result = await providers.stream(
+      providerId,
+      { key, model, system: settings.system.trim(), messages: history, effort: settings.effort, signal: controller.signal },
+      (delta) => {
+        target.text += delta;
+        pendingDelta += delta;
+        if (!flushTimer) flushTimer = setTimeout(flush, 40);
+      },
+    );
+    clearTimeout(flushTimer);
+    flush();
+    target.text = result.text;
+    target.model = result.model || model;
+    if (result.raw) target.raw = result.raw;
+    else delete target.raw;
+    if (result.notice) target.notice = result.notice;
+    delete target.error;
+  } catch (err) {
+    clearTimeout(flushTimer);
+    flush();
+    if (controller.signal.aborted) {
+      target.notice = "Zastavené.";
+      delete target.raw; // nedokončená odpoveď
+    } else {
+      target.error = err instanceof providers.ProviderError ? err.message : `${providers.byId[providerId].name}: ${err.message || err}`;
+      delete target.raw;
+    }
+  } finally {
+    delete target.pending;
+    const set = running.get(conv.id);
+    if (set) {
+      set.delete(controller);
+      if (!set.size) running.delete(conv.id);
+    }
+    saveConv(conv);
+    send("chat:update", {
+      convId: conv.id,
+      msgId: msgId,
+      provider: providerId,
+      patch: { pending: false, text: target.text, model: target.model, notice: target.notice || null, error: target.error || null },
+      running: running.has(conv.id),
     });
   }
-  if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
-    options.x = saved.x;
-    options.y = saved.y;
-  }
-  mainWindow = new BrowserWindow(options);
+}
 
-  const uiPreferences = {
-    preload: path.join(__dirname, "preload.js"),
-    nodeIntegration: false,
-    contextIsolation: true,
-    sandbox: true,
+function startSingle(conv, providerId, uptoIndex) {
+  const model = modelFor(providerId);
+  const msg = { id: newId(), role: "assistant", provider: providerId, model, text: "", at: Date.now() };
+  conv.messages.splice(uptoIndex, 0, msg);
+  return { msg, run: () => runAnswer(conv, providerId, msg, historyFor(conv, providerId, model, uptoIndex), msg.id) };
+}
+
+function startCompare(conv, providerIds, uptoIndex) {
+  const msg = {
+    id: newId(),
+    role: "compare",
+    chosen: null,
+    at: Date.now(),
+    answers: providerIds.map((p) => ({ provider: p, model: modelFor(p), text: "" })),
   };
-  const lockUi = (contents) => {
-    contents.on("will-navigate", (event) => event.preventDefault());
-    contents.setWindowOpenHandler(() => ({ action: "deny" }));
-  };
+  conv.messages.splice(uptoIndex, 0, msg);
+  const runs = msg.answers.map((a) => () => runAnswer(conv, a.provider, a, historyFor(conv, a.provider, a.model, uptoIndex), msg.id));
+  return { msg, run: () => Promise.all(runs.map((r) => r())) };
+}
 
-  toolbarView = new WebContentsView({ webPreferences: uiPreferences });
-  toolbarView.setBackgroundColor(IS_MAC ? "#00000000" : solidColor());
-  toolbarView.webContents.loadFile(path.join(__dirname, "toolbar.html"), { query: UI_QUERY });
-  lockUi(toolbarView.webContents);
-  mainWindow.contentView.addChildView(toolbarView);
+// ---------- IPC ----------
 
-  siteView = new WebContentsView({ webPreferences: SITE_PREFERENCES });
-  siteView.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1f1f21" : "#ffffff");
-  mainWindow.contentView.addChildView(siteView);
-  attachSiteBehavior(siteView.webContents);
-  for (const ev of ["did-start-loading", "did-stop-loading", "did-navigate", "did-navigate-in-page"]) {
-    siteView.webContents.on(ev, sendNav);
-  }
+function fromMain(event) {
+  return mainWindow && event.sender === mainWindow.webContents;
+}
 
-  panelView = new WebContentsView({ webPreferences: uiPreferences });
-  panelView.setBackgroundColor(IS_MAC ? "#00000000" : solidColor());
-  panelView.webContents.loadFile(path.join(__dirname, "panel.html"), { query: UI_QUERY });
-  lockUi(panelView.webContents);
-  panelView.webContents.on("focus", () => {
-    panelTouched = true;
-    clearTimeout(autoCloseTimer);
-  });
-
-  layout();
-  mainWindow.on("resize", () => {
-    layout();
-    scheduleSave();
-  });
-  mainWindow.on("move", scheduleSave);
-  mainWindow.on("enter-full-screen", sendNav);
-  mainWindow.on("leave-full-screen", sendNav);
-  mainWindow.on("close", () => {
-    clearTimeout(saveTimer);
-    saveWindowState();
-  });
-
-  let shown = false;
-  const reveal = () => {
-    if (shown || !mainWindow || mainWindow.isDestroyed()) return;
-    shown = true;
-    if (saved.maximized) mainWindow.maximize();
-    mainWindow.show();
-    layout();
-    siteView.webContents.focus();
-  };
-  siteView.webContents.once("dom-ready", reveal);
-  setTimeout(reveal, 3000);
-  mainWindow.on("focus", () => {
-    const site = siteContents();
-    if (site && !(panelOpen && panelView.webContents.isFocused())) site.focus();
-  });
-
-  siteView.webContents.loadURL(agentById(activeId).url);
-  mainWindow.on("closed", () => {
-    mainWindow = null;
-    siteView = null;
-    panelView = null;
-    toolbarView = null;
-    panelOpen = false;
+function handle(channel, fn) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!fromMain(event)) throw new Error("Nepovolený odosielateľ");
+    return fn(...args);
   });
 }
 
-function moveAgent(id, direction) {
-  const index = order.indexOf(id);
-  const next = index + direction;
-  if (index < 0 || next < 0 || next >= order.length) return snapshot();
-  const copy = order.slice();
-  const [item] = copy.splice(index, 1);
-  copy.splice(next, 0, item);
-  order = copy;
-  writeSettings();
-  broadcast();
-  return snapshot();
+function registerIpc() {
+  handle("state:get", () => publicState());
+
+  handle("settings:set", (patch) => {
+    if (!patch || typeof patch !== "object") return publicState();
+    if (APPEARANCES.includes(patch.appearance)) {
+      settings.appearance = patch.appearance;
+      applyAppearance();
+    }
+    if (Number.isFinite(patch.fontSize)) settings.fontSize = Math.min(20, Math.max(12, Math.round(patch.fontSize)));
+    if (["enter", "mod-enter"].includes(patch.sendKey)) settings.sendKey = patch.sendKey;
+    if (typeof patch.system === "string") settings.system = patch.system.slice(0, 20000);
+    if (EFFORTS.includes(patch.effort)) settings.effort = patch.effort;
+    if (PROVIDER_IDS.includes(patch.provider)) settings.provider = patch.provider;
+    if (typeof patch.sidebar === "boolean") settings.sidebar = patch.sidebar;
+    saveSettings();
+    broadcastState();
+    return publicState();
+  });
+
+  handle("provider:set", (id, patch) => {
+    if (!PROVIDER_IDS.includes(id) || !patch) return publicState();
+    if (typeof patch.on === "boolean") settings.enabled[id] = patch.on;
+    if (typeof patch.model === "string") settings.models[id] = patch.model.trim().slice(0, 200);
+    saveSettings();
+    broadcastState();
+    return publicState();
+  });
+
+  handle("key:set", async (id, key) => {
+    if (!PROVIDER_IDS.includes(id)) throw new Error("Neznámy poskytovateľ");
+    key = String(key || "").trim();
+    if (!key) {
+      delete settings.keys[id];
+      delete settings.modelCache[id];
+      saveSettings();
+      broadcastState();
+      return { ok: true, state: publicState() };
+    }
+    // Kľúč sa najprv overí načítaním zoznamu modelov
+    let ids;
+    try {
+      ids = await providers.listModels(id, key);
+    } catch (err) {
+      return { ok: false, error: err.message || String(err), state: publicState() };
+    }
+    settings.keys[id] = { ...encryptKey(key), tail: key.slice(-4) };
+    settings.modelCache[id] = { at: Date.now(), ids };
+    if (settings.enabled[id] === false) delete settings.enabled[id];
+    if (settings.models[id] && !ids.includes(settings.models[id])) delete settings.models[id];
+    saveSettings();
+    broadcastState();
+    return { ok: true, count: ids.length, state: publicState() };
+  });
+
+  handle("models:refresh", async (id, force) => {
+    if (!PROVIDER_IDS.includes(id) || !hasKey(id)) return publicState();
+    const cache = settings.modelCache[id];
+    if (!force && cache && Date.now() - cache.at < MODEL_CACHE_MS) return publicState();
+    try {
+      settings.modelCache[id] = { at: Date.now(), ids: await providers.listModels(id, getKey(id)) };
+      saveSettings();
+    } catch (err) {
+      return { ...publicState(), error: err.message };
+    }
+    broadcastState();
+    return publicState();
+  });
+
+  handle("conv:list", () => index);
+
+  handle("conv:get", (id) => {
+    const conv = getConv(id);
+    return conv ? { ...conv, running: running.has(id) } : null;
+  });
+
+  handle("conv:delete", (id) => {
+    if (!validId(id)) return index;
+    stopConv(id);
+    convCache.delete(id);
+    index = index.filter((c) => c.id !== id);
+    try {
+      fs.rmSync(convPath(id), { force: true });
+      writeJson(indexPath(), index);
+    } catch {
+      /* nič */
+    }
+    return index;
+  });
+
+  handle("conv:rename", (id, title) => {
+    const conv = getConv(id);
+    if (!conv) return index;
+    conv.title = makeTitle(title);
+    saveConv(conv, true);
+    return index;
+  });
+
+  // Odoslanie správy. mode: "single" (aktuálny poskytovateľ) alebo "all".
+  handle("chat:send", ({ convId, text, mode, provider }) => {
+    text = String(text || "").trim();
+    if (!text) throw new Error("Prázdna správa");
+    let conv = convId ? getConv(convId) : null;
+    if (!conv) {
+      conv = { id: newId(), title: makeTitle(text), createdAt: Date.now(), provider: settings.provider, messages: [] };
+    }
+    if (running.has(conv.id)) throw new Error("Počkaj, kým sa dokončí predchádzajúca odpoveď.");
+    if (PROVIDER_IDS.includes(provider)) conv.provider = provider;
+
+    // nevybraté porovnanie: pokračujeme s aktuálnym poskytovateľom
+    const lastCompare = [...conv.messages].reverse().find((m) => m.role === "compare");
+    if (lastCompare && !lastCompare.chosen) {
+      const ok = lastCompare.answers.filter((a) => !a.error && a.text);
+      const pick = ok.find((a) => a.provider === conv.provider) || ok[0];
+      if (pick) lastCompare.chosen = pick.provider;
+    }
+
+    conv.messages.push({ id: newId(), role: "user", text, at: Date.now() });
+    let job;
+    if (mode === "all") {
+      const ids = PROVIDER_IDS.filter(isEnabled);
+      if (!ids.length) throw new Error("Nemáš pridaný žiadny API kľúč. Pridaj ho v Nastaveniach.");
+      job = startCompare(conv, ids, conv.messages.length);
+    } else {
+      job = startSingle(conv, conv.provider, conv.messages.length);
+    }
+    saveConv(conv, true);
+    setImmediate(() => job.run());
+    return { ...conv, running: true };
+  });
+
+  // Nová odpoveď na rovnakú otázku (posledná odpoveď)
+  handle("chat:retry", ({ convId, msgId, provider }) => {
+    const conv = getConv(convId);
+    if (!conv || running.has(conv.id)) return conv;
+    const i = conv.messages.findIndex((m) => m.id === msgId);
+    if (i < 0) return conv;
+    const msg = conv.messages[i];
+    if (msg.role === "assistant") {
+      const p = PROVIDER_IDS.includes(provider) ? provider : msg.provider;
+      conv.messages.splice(i, 1);
+      conv.provider = p;
+      const job = startSingle(conv, p, i);
+      saveConv(conv, true);
+      setImmediate(() => job.run());
+    } else if (msg.role === "compare") {
+      const a = msg.answers.find((x) => x.provider === provider);
+      if (!a) return conv;
+      a.model = modelFor(a.provider);
+      delete a.error;
+      delete a.notice;
+      delete a.raw;
+      saveConv(conv, true);
+      setImmediate(() => runAnswer(conv, a.provider, a, historyFor(conv, a.provider, a.model, i), msg.id));
+    }
+    return { ...conv, running: true };
+  });
+
+  // Výber odpovede z porovnania – v rozhovore pokračuje vybraný model
+  handle("chat:choose", ({ convId, msgId, provider }) => {
+    const conv = getConv(convId);
+    if (!conv || !PROVIDER_IDS.includes(provider)) return conv;
+    const msg = conv.messages.find((m) => m.id === msgId && m.role === "compare");
+    if (!msg) return conv;
+    msg.chosen = provider;
+    conv.provider = provider;
+    saveConv(conv, true);
+    return { ...conv, running: running.has(conv.id) };
+  });
+
+  handle("conv:set-provider", ({ convId, provider }) => {
+    if (!PROVIDER_IDS.includes(provider)) return null;
+    settings.provider = provider;
+    saveSettings();
+    const conv = getConv(convId);
+    if (conv) {
+      conv.provider = provider;
+      saveConv(conv);
+    }
+    broadcastState();
+    return conv;
+  });
+
+  handle("chat:stop", (convId) => stopConv(convId));
+
+  handle("app:check-updates", () => updater.check(true));
+  handle("app:open-external", (url) => openExternalSafe(url));
+  handle("app:open-data", () => shell.openPath(app.getPath("userData")));
+
+  handle("data:export", async () => {
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: "Exportovať rozhovory",
+      defaultPath: path.join(app.getPath("documents"), `Agenti-rozhovory-${new Date().toISOString().slice(0, 10)}.json`),
+      filters: [{ name: "JSON", extensions: ["json"] }],
+    });
+    if (canceled || !filePath) return false;
+    flushWrites();
+    const all = index.map((c) => getConv(c.id)).filter(Boolean).map(({ id, title, createdAt, updatedAt, messages }) => ({
+      id,
+      title,
+      createdAt,
+      updatedAt,
+      messages: messages.map(({ raw, ...m }) =>
+        m.answers ? { ...m, answers: m.answers.map(({ raw: _r, ...a }) => a) } : m,
+      ),
+    }));
+    fs.writeFileSync(filePath, JSON.stringify(all, null, 2));
+    return true;
+  });
+
+  handle("data:clear", async () => {
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      message: "Vymazať všetky rozhovory?",
+      detail: "Rozhovory sa natrvalo odstránia z tohto Macu. API kľúče a nastavenia ostanú.",
+      buttons: ["Vymazať", "Zrušiť"],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (response !== 0) return false;
+    for (const id of running.keys()) stopConv(id);
+    for (const t of pendingWrites.values()) clearTimeout(t);
+    pendingWrites.clear();
+    convCache.clear();
+    index = [];
+    fs.rmSync(convDir(), { recursive: true, force: true });
+    return true;
+  });
+}
+
+function stopConv(id) {
+  const set = running.get(id);
+  if (set) for (const c of set) c.abort();
+  return true;
+}
+
+function openExternalSafe(url) {
+  if (/^(https?|mailto):/i.test(String(url))) shell.openExternal(url).catch(() => {});
+}
+
+// ---------- okno ----------
+
+function command(name) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.show();
+    mainWindow.webContents.send("command", name);
+  }
 }
 
 function buildMenu() {
-  const agentItems = order.map((id, index) => {
-    const agent = agentById(id);
-    return {
-      label: agent.name,
-      accelerator: `CmdOrCtrl+${index + 1}`,
-      type: "radio",
-      checked: agent.id === activeId,
-      click: () => showAgent(agent.id),
-    };
-  });
+  const providerItems = providers.PROVIDERS.map((p, i) => ({
+    label: p.name,
+    accelerator: `CmdOrCtrl+${i + 1}`,
+    click: () => command(`provider:${p.id}`),
+  }));
   const template = [
-    {
-      label: "Agenti",
-      submenu: [
-        ...agentItems,
-        { type: "separator" },
-        {
-          label: "Nastavenia",
-          accelerator: "CmdOrCtrl+,",
-          type: "checkbox",
-          checked: panelOpen && panelTab === "settings",
-          click: () => togglePanel("settings"),
-        },
-        {
-          label: "Vzhľad",
-          submenu: [
-            ["system", "Systémový"],
-            ["light", "Svetlý"],
-            ["dark", "Tmavý"],
-          ].map(([value, label]) => ({
-            label,
-            type: "radio",
-            checked: appearance() === value,
-            click: () => setAppearance(value),
-          })),
-        },
-        {
-          label: "Skontrolovať aktualizácie…",
-          click: () => updater.check(true),
-        },
-        {
-          label: "Vymazať údaje prehliadača…",
-          click: async () => {
-            const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
-            if (await security.clearBrowsingData(parent, store)) showAgent(activeId);
+    ...(IS_MAC
+      ? [
+          {
+            label: "Agenti",
+            submenu: [
+              { role: "about", label: "O aplikácii Agenti" },
+              { label: "Skontrolovať aktualizácie…", click: () => updater.check(true) },
+              { type: "separator" },
+              { label: "Nastavenia…", accelerator: "Cmd+,", click: () => command("settings") },
+              { type: "separator" },
+              { role: "services", label: "Služby" },
+              { type: "separator" },
+              { role: "hide", label: "Skryť Agenti" },
+              { role: "hideOthers", label: "Skryť ostatné" },
+              { role: "unhide", label: "Zobraziť všetko" },
+              { type: "separator" },
+              { role: "quit", label: "Ukončiť Agenti" },
+            ],
           },
-        },
+        ]
+      : []),
+    {
+      label: "Rozhovor",
+      submenu: [
+        { label: "Nový rozhovor", accelerator: "CmdOrCtrl+N", click: () => command("new") },
+        { label: "Opýtať sa všetkých", accelerator: "CmdOrCtrl+Shift+A", click: () => command("toggle-all") },
+        { label: "Zastaviť odpoveď", accelerator: "CmdOrCtrl+.", click: () => command("stop") },
         { type: "separator" },
-        { role: "hide", label: "Skryť Agenti" },
-        { role: "hideOthers", label: "Skryť ostatné" },
-        { role: "unhide", label: "Zobraziť všetky" },
-        { type: "separator" },
-        { role: "quit", label: "Ukončiť Agenti" },
+        ...providerItems,
+        ...(IS_MAC ? [] : [{ type: "separator" }, { label: "Nastavenia…", accelerator: "Ctrl+,", click: () => command("settings") }]),
       ],
     },
     {
@@ -756,158 +663,115 @@ function buildMenu() {
         { role: "copy", label: "Kopírovať" },
         { role: "paste", label: "Vložiť" },
         { role: "selectAll", label: "Vybrať všetko" },
+        { type: "separator" },
+        { label: "Hľadať v rozhovoroch", accelerator: "CmdOrCtrl+F", click: () => command("search") },
+      ],
+    },
+    {
+      label: "Zobraziť",
+      submenu: [
+        { label: "Bočný panel", accelerator: "CmdOrCtrl+Shift+S", click: () => command("toggle-sidebar") },
+        { type: "separator" },
+        { role: "resetZoom", label: "Skutočná veľkosť" },
+        { role: "zoomIn", label: "Zväčšiť" },
+        { role: "zoomOut", label: "Zmenšiť" },
+        { type: "separator" },
+        { role: "togglefullscreen", label: "Celá obrazovka" },
       ],
     },
     {
       label: "Okno",
-      submenu: [
-        {
-          label: "Znova načítať",
-          accelerator: "CmdOrCtrl+R",
-          click: () => siteContents()?.reload(),
-        },
-        {
-          label: "Späť",
-          accelerator: "CmdOrCtrl+[",
-          click: () => {
-            const site = siteContents();
-            if (site?.navigationHistory.canGoBack()) site.navigationHistory.goBack();
-          },
-        },
-        {
-          label: "Dopredu",
-          accelerator: "CmdOrCtrl+]",
-          click: () => {
-            const site = siteContents();
-            if (site?.navigationHistory.canGoForward()) site.navigationHistory.goForward();
-          },
-        },
-        { type: "separator" },
-        {
-          label: "Sťahovanie",
-          accelerator: "Alt+CmdOrCtrl+L",
-          type: "checkbox",
-          checked: panelOpen && panelTab === "downloads",
-          click: () => togglePanel("downloads"),
-        },
-        {
-          label: panelOpen ? "Skryť bočný panel" : "Zobraziť bočný panel",
-          accelerator: "CmdOrCtrl+Shift+S",
-          click: () => (panelOpen ? closePanel() : openPanel(panelTab, { focus: true })),
-        },
-        {
-          label: "Stiahnuté súbory",
-          click: () => shell.openPath(app.getPath("downloads")),
-        },
-        { type: "separator" },
-        { role: "minimize", label: "Minimalizovať" },
-        { role: "zoom", label: "Zväčšiť" },
-        { role: "close", label: "Zavrieť" },
-      ],
+      submenu: [{ role: "minimize", label: "Minimalizovať" }, { role: "zoom", label: "Zväčšiť okno" }, { type: "separator" }, { role: "close", label: "Zavrieť" }],
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-ipcMain.handle("state:get", () => snapshot());
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1180,
+    height: 820,
+    minWidth: 640,
+    minHeight: 480,
+    title: "Agenti",
+    show: false,
+    ...(IS_MAC
+      ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 18 }, vibrancy: "sidebar", visualEffectState: "followWindow", backgroundColor: "#00000000" }
+      : { backgroundColor: nativeTheme.shouldUseDarkColors ? "#1c1c1e" : "#f5f5f7", autoHideMenuBar: true }),
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: true,
+    },
+  });
 
-const fromPanel = (event) =>
-  (panelView && event.sender === panelView.webContents) || (toolbarView && event.sender === toolbarView.webContents);
+  const wc = mainWindow.webContents;
+  wc.setWindowOpenHandler(({ url }) => {
+    openExternalSafe(url);
+    return { action: "deny" };
+  });
+  wc.on("will-navigate", (event, url) => {
+    if (url !== wc.getURL()) {
+      event.preventDefault();
+      openExternalSafe(url);
+    }
+  });
+  wc.on("will-attach-webview", (event) => event.preventDefault());
 
-ipcMain.handle("nav:state", () => navState());
-ipcMain.handle("nav:go", (event, action) => {
-  if (!fromPanel(event)) return;
-  const site = siteContents();
-  if (!site) return;
-  if (action === "back" && site.navigationHistory.canGoBack()) site.navigationHistory.goBack();
-  else if (action === "forward" && site.navigationHistory.canGoForward()) site.navigationHistory.goForward();
-  else if (action === "reload") site.reload();
-  site.focus();
-});
-ipcMain.handle("panel:toggle", (event, tab) => {
-  if (!fromPanel(event)) return;
-  togglePanel(tab === "settings" || tab === "downloads" ? tab : undefined);
-});
-ipcMain.handle("window:zoom", (event) => {
-  if (!fromPanel(event) || !mainWindow) return;
-  if (mainWindow.isMaximized()) mainWindow.unmaximize();
-  else mainWindow.maximize();
-});
+  mainWindow.loadFile(path.join(__dirname, "index.html"), { query: { mac: IS_MAC ? "1" : "0" } });
+  mainWindow.once("ready-to-show", () => mainWindow.show());
+  mainWindow.on("enter-full-screen", () => wc.send("fullscreen", true));
+  mainWindow.on("leave-full-screen", () => wc.send("fullscreen", false));
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
+}
 
-ipcMain.handle("panel:close", (event) => {
-  if (fromPanel(event)) closePanel();
-});
-ipcMain.handle("panel:get-tab", () => panelTab);
-ipcMain.handle("panel:set-tab", (event, tab) => {
-  if (!fromPanel(event)) return;
-  panelTouched = true;
-  setPanelTab(tab);
-});
-ipcMain.handle("app:appearance", (event, value) => {
-  if (fromPanel(event)) setAppearance(value);
-  return snapshot();
-});
-ipcMain.handle("app:info", () => ({ version: app.getVersion(), electron: process.versions.electron }));
-ipcMain.handle("app:check-updates", (event) => {
-  if (fromPanel(event)) updater.check(true);
-});
-ipcMain.handle("app:clear-data", async (event) => {
-  if (!fromPanel(event)) return;
-  if (await security.clearBrowsingData(mainWindow || undefined, store)) showAgent(activeId);
-});
+// ---------- štart ----------
 
-ipcMain.handle("agent:select", (event, id) => {
-  if (!fromPanel(event) || !AGENT_IDS.includes(id)) return snapshot();
-  if (id !== activeId) showAgent(id);
-  else siteContents()?.focus();
-  return snapshot();
-});
-
-ipcMain.handle("order:move", (_event, payload) => {
-  const id = payload && payload.id;
-  const direction = payload && payload.direction;
-  if (!AGENT_IDS.includes(id) || (direction !== -1 && direction !== 1)) return snapshot();
-  return moveAgent(id, direction);
-});
-
-const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) {
+if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    if (!mainWindow || mainWindow.isDestroyed()) createMain();
-    else {
+    if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }
   });
 
   app.whenReady().then(() => {
-    // Ikona v Docku hneď po aktualizácii (macOS si ikonu balíka niekedy dlho pamätá)
-    if (app.dock) {
-      const icon = nativeImage.createFromPath(path.join(__dirname, "icon.png"));
-      if (!icon.isEmpty()) app.dock.setIcon(icon);
-    }
-    readSettings();
+    loadSettings();
+    loadIndex();
     applyAppearance();
-    nativeTheme.on("updated", () => {
-      applyAppearance();
-      broadcast();
-    });
-    security.install(store);
-    enableDownloads();
+    registerIpc();
     buildMenu();
-    createMain();
-    updater.start({
-      store,
-      getWindow: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null),
+    createWindow();
+    app.setAboutPanelOptions({
+      applicationName: "Agenti",
+      applicationVersion: app.getVersion(),
+      copyright: "Claude · ChatGPT · Grok · Gemini",
     });
-    app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) createMain();
-    });
+    updater.start({ store, getWindow: () => mainWindow });
+  });
+
+  app.on("activate", () => {
+    if (!mainWindow) createWindow();
+  });
+
+  app.on("before-quit", () => {
+    for (const id of running.keys()) stopConv(id);
+    flushWrites();
+    clearTimeout(saveTimer);
+    try {
+      fs.writeFileSync(settingsPath(), JSON.stringify(settings, null, 2), { mode: 0o600 });
+    } catch {
+      /* nič */
+    }
   });
 
   app.on("window-all-closed", () => {
-    app.quit();
+    if (!IS_MAC) app.quit();
   });
 }

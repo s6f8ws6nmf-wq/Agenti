@@ -1,0 +1,799 @@
+// Agenti 2.0 – logika okna.
+(() => {
+  const api = window.agenti;
+  const $ = (id) => document.getElementById(id);
+  const IS_MAC = new URLSearchParams(location.search).get("mac") === "1";
+  if (IS_MAC) document.documentElement.classList.add("mac");
+  const MOD = IS_MAC ? "⌘" : "Ctrl+";
+
+  let S = null; // stav z hlavného procesu
+  let convs = [];
+  let current = null; // otvorený rozhovor
+  let askAll = false;
+  let filter = "";
+
+  const thread = $("thread");
+  const input = $("input");
+
+  // ---------- pomocné ----------
+
+  const providerOf = (id) => (S ? S.providers.find((p) => p.id === id) : null);
+  const nameOf = (id) => (providerOf(id) || { name: id }).name;
+  const enabledProviders = () => (S ? S.providers.filter((p) => p.enabled) : []);
+  const activeProvider = () => (current && current.provider) || (S && S.provider) || "claude";
+
+  function el(tag, attrs = {}, ...children) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === "class") e.className = v;
+      else if (k === "html") e.innerHTML = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    return e;
+  }
+
+  const ICONS = {
+    copy: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="7" y="7" width="9.5" height="9.5" rx="2"/><path d="M13 7V5.5A2 2 0 0 0 11 3.5H5.5a2 2 0 0 0-2 2V11a2 2 0 0 0 2 2H7"/></svg>',
+    retry: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10a5.5 5.5 0 1 1-1.7-4"/><path d="M14.3 2.8v3.6h-3.6"/></svg>',
+    check: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>',
+    trash: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>',
+    arrow: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg>',
+  };
+  const icon = (name) => el("span", { class: "ic", html: ICONS[name] });
+  const glyph = (id) => el("span", { class: "g", html: AgentGlyph(id) });
+
+  let toastTimer = null;
+  function toast(text, ms = 2600) {
+    const t = $("toast");
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.hidden = true), ms);
+  }
+
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Skopírované");
+    } catch {
+      toast("Kopírovanie sa nepodarilo");
+    }
+  }
+
+  // ---------- markdown ----------
+
+  marked.use({ gfm: true, breaks: false });
+  DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+    if (node.tagName === "A") {
+      node.setAttribute("target", "_blank");
+      node.setAttribute("rel", "noopener noreferrer");
+    }
+  });
+
+  function renderMarkdown(target, text, streaming) {
+    let html;
+    try {
+      html = DOMPurify.sanitize(marked.parse(text || ""), { FORBID_TAGS: ["style", "form", "input", "button", "iframe"], FORBID_ATTR: ["style"] });
+    } catch {
+      html = "";
+      target.textContent = text;
+      return;
+    }
+    target.innerHTML = html;
+    target.classList.toggle("caret", Boolean(streaming));
+    if (!streaming) {
+      for (const pre of target.querySelectorAll("pre")) {
+        const b = el("button", { class: "mini copy-code", type: "button", title: "Kopírovať kód" }, icon("copy"));
+        b.addEventListener("click", () => copy(pre.querySelector("code") ? pre.querySelector("code").innerText : pre.innerText));
+        pre.append(b);
+      }
+    }
+  }
+
+  // ---------- stav ----------
+
+  function applyState(s) {
+    S = s;
+    document.documentElement.style.setProperty("--fs", `${s.fontSize}px`);
+    document.body.classList.toggle("no-sidebar", !s.sidebar);
+    renderSwitcher();
+    renderComposerHint();
+    if (!$("settings").hidden) renderSettings();
+    if (!current) renderThread();
+  }
+
+  // ---------- bočný panel ----------
+
+  function groupOf(ts) {
+    const d = new Date(ts);
+    const now = new Date();
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = (day(now) - day(d)) / 86400000;
+    if (diff < 1) return "Dnes";
+    if (diff < 2) return "Včera";
+    if (diff < 7) return "Posledných 7 dní";
+    if (diff < 30) return "Posledných 30 dní";
+    return "Staršie";
+  }
+
+  function renderConvs() {
+    const nav = $("convs");
+    nav.replaceChildren();
+    const q = filter.trim().toLowerCase();
+    const list = q ? convs.filter((c) => c.title.toLowerCase().includes(q)) : convs;
+    if (!list.length) {
+      nav.append(el("div", { class: "empty-list" }, q ? "Nič sa nenašlo" : "Zatiaľ žiadne rozhovory"));
+      return;
+    }
+    let lastGroup = "";
+    for (const c of list) {
+      const g = groupOf(c.updatedAt);
+      if (g !== lastGroup) {
+        nav.append(el("div", { class: "group-label" }, g));
+        lastGroup = g;
+      }
+      const row = el(
+        "div",
+        { class: "conv", role: "button", tabindex: "0", "aria-current": current && current.id === c.id ? "true" : "false", title: c.title },
+        glyph(c.provider || "claude"),
+        el("span", { class: "t" }, c.title),
+        el("button", { class: "del", type: "button", title: "Vymazať", "aria-label": "Vymazať rozhovor", html: ICONS.trash }),
+      );
+      row.addEventListener("click", (e) => {
+        if (e.target.closest(".del")) {
+          e.stopPropagation();
+          deleteConv(c.id);
+          return;
+        }
+        if (e.target.tagName !== "INPUT") openConv(c.id);
+      });
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && e.target === row) openConv(c.id);
+      });
+      row.addEventListener("dblclick", () => startRename(row, c));
+      nav.append(row);
+    }
+  }
+
+  function startRename(row, c) {
+    const t = row.querySelector(".t");
+    const inp = el("input", { value: c.title, "aria-label": "Názov rozhovoru" });
+    t.replaceWith(inp);
+    inp.focus();
+    inp.select();
+    let done = false;
+    const finish = async (save) => {
+      if (done) return;
+      done = true;
+      if (save && inp.value.trim()) {
+        convs = await api.renameConv(c.id, inp.value);
+        if (current && current.id === c.id) current.title = convs.find((x) => x.id === c.id).title;
+        renderTitle();
+      }
+      renderConvs();
+    };
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") finish(true);
+      if (e.key === "Escape") finish(false);
+      e.stopPropagation();
+    });
+    inp.addEventListener("blur", () => finish(true));
+  }
+
+  async function refreshConvs() {
+    convs = await api.listConvs();
+    renderConvs();
+  }
+
+  async function deleteConv(id) {
+    convs = await api.deleteConv(id);
+    if (current && current.id === id) newConv();
+    renderConvs();
+  }
+
+  // ---------- prepínač modelu ----------
+
+  function renderSwitcher() {
+    const sw = $("switcher");
+    sw.replaceChildren();
+    const list = enabledProviders();
+    sw.hidden = list.length === 0;
+    const active = activeProvider();
+    list.forEach((p) => {
+      const idx = S.providers.indexOf(p) + 1;
+      const b = el(
+        "button",
+        { type: "button", "aria-pressed": String(askAll || p.id === active), title: `${p.name} · ${p.model} (${MOD}${idx})` },
+        glyph(p.id),
+        el("span", { class: "n" }, p.name),
+      );
+      b.addEventListener("click", () => selectProvider(p.id));
+      sw.append(b);
+    });
+  }
+
+  async function selectProvider(id) {
+    const p = providerOf(id);
+    if (!p) return;
+    if (!p.enabled) {
+      openSettings("models");
+      toast(`Pre ${p.name} najprv pridaj API kľúč`);
+      return;
+    }
+    if (askAll) setAskAll(false);
+    const conv = await api.setConvProvider({ convId: current && current.id, provider: id });
+    if (current && conv) current.provider = conv.provider;
+    renderSwitcher();
+    renderComposerHint();
+    input.focus();
+  }
+
+  function setAskAll(on) {
+    askAll = Boolean(on);
+    $("ask-all").setAttribute("aria-pressed", String(askAll));
+    document.body.classList.toggle("all-mode", askAll);
+    renderSwitcher();
+    renderComposerHint();
+  }
+
+  function renderComposerHint() {
+    if (!S) return;
+    const list = enabledProviders();
+    const p = providerOf(activeProvider());
+    let hint = "";
+    if (!list.length) {
+      input.placeholder = "Najprv pridaj API kľúč v Nastaveniach…";
+    } else if (askAll) {
+      input.placeholder = `Opýtať sa všetkých (${list.length})…`;
+      hint = list.map((x) => x.name).join(" · ");
+    } else {
+      input.placeholder = p && p.enabled ? `Napíš správu pre ${p.name}…` : "Napíš správu…";
+      hint = p && p.enabled ? p.model : "";
+    }
+    $("composer-hint").textContent = hint;
+    const sendKey = S.sendKey === "mod-enter" ? `${MOD}Enter odošle` : "Enter odošle · Shift+Enter nový riadok";
+    $("foot-note").textContent = sendKey;
+    updateSendButton();
+  }
+
+  // ---------- vlákno ----------
+
+  function renderTitle() {
+    $("conv-title").textContent = current ? current.title : "";
+  }
+
+  function isNearBottom() {
+    return thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+  }
+
+  function scrollToBottom() {
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  function renderWelcome() {
+    const list = enabledProviders();
+    const wrap = el("div", { class: "welcome" });
+    const glyphs = el("div", { class: "glyphs" });
+    for (const p of S.providers) glyphs.append(el("span", { class: p.enabled ? "" : "off", html: AgentGlyph(p.id), title: p.name }));
+    wrap.append(glyphs);
+    if (!list.length) {
+      wrap.append(
+        el("h1", {}, "Vitaj v Agenti 2.0"),
+        el("p", {}, "Claude, ChatGPT, Grok a Gemini v jednom rýchlom okne – priamo cez ich API, bez webových stránok a prihlasovania. Začni pridaním API kľúča."),
+        el("button", { class: "btn primary", type: "button", onclick: () => openSettings("models") }, "Pridať API kľúč"),
+      );
+    } else {
+      wrap.append(
+        el("h1", {}, "Čo dnes vyriešime?"),
+        el("p", {}, list.length > 1 ? `Zapni „Opýtať sa všetkých“ a porovnaj odpovede ${list.length} modelov naraz.` : "Pridaj v Nastaveniach ďalšie modely a porovnávaj ich odpovede naraz."),
+      );
+      const sug = el("div", { class: "suggestions" });
+      for (const s of ["Vysvetli mi jednoducho, ako funguje inflácia", "Napíš zdvorilý e-mail s ospravedlnením za meškanie", "Navrhni 5 nápadov na víkendový výlet na Slovensku", "Pomôž mi zlepšiť tento text: "]) {
+        sug.append(el("button", { type: "button", onclick: () => { input.value = s; autosize(); input.focus(); updateSendButton(); } }, s));
+      }
+      wrap.append(sug);
+    }
+    return wrap;
+  }
+
+  function whoLine(providerId, model) {
+    return el("div", { class: "who" }, glyph(providerId), el("span", {}, nameOf(providerId)), model ? el("span", { class: "model" }, model) : null);
+  }
+
+  function fillAnswer(body, ans) {
+    body.replaceChildren();
+    if (ans.error) {
+      if (ans.text) {
+        const md = el("div", { class: "md" });
+        renderMarkdown(md, ans.text, false);
+        body.append(md);
+      }
+      const err = el("div", { class: "error" }, ans.error);
+      if (/API kľúč|Nastaveniach/.test(ans.error)) {
+        err.append(" ", el("button", { class: "link", type: "button", onclick: () => openSettings("models") }, "Otvoriť nastavenia"));
+      }
+      body.append(err);
+      return;
+    }
+    if (ans.pending && !ans.text) {
+      body.append(el("div", { class: "thinking", title: "Premýšľa…" }, el("i"), el("i"), el("i")));
+      return;
+    }
+    const md = el("div", { class: "md" });
+    renderMarkdown(md, ans.text, ans.pending);
+    body.append(md);
+    if (ans.notice && !ans.pending) body.append(el("div", { class: "notice" }, ans.notice));
+  }
+
+  function answerActions(msg, ans) {
+    const box = el("div", { class: "actions" });
+    if (ans.pending) return box;
+    if (ans.text) box.append(el("button", { class: "mini", type: "button", title: "Kopírovať", onclick: () => copy(ans.text) }, icon("copy")));
+    box.append(el("button", { class: "mini", type: "button", title: "Skúsiť znova", onclick: () => retry(msg.id, ans.provider) }, icon("retry")));
+    return box;
+  }
+
+  function renderMessage(msg) {
+    if (msg.role === "user") {
+      return el("div", { class: "msg user", "data-id": msg.id }, el("div", { class: "bubble" }, msg.text));
+    }
+    if (msg.role === "assistant") {
+      const body = el("div", { class: "answer-body", "data-key": `${msg.id}:${msg.provider}` });
+      fillAnswer(body, msg);
+      const node = el("div", { class: "msg assistant", "data-id": msg.id }, whoLine(msg.provider, msg.model), body, answerActions(msg, msg));
+      return node;
+    }
+    if (msg.role === "compare") {
+      const decided = Boolean(msg.chosen);
+      const wrap = el("div", { class: `msg compare${decided ? " decided" : ""}`, "data-id": msg.id });
+      wrap.append(
+        el(
+          "div",
+          { class: "compare-head" },
+          icon("arrow"),
+          el("span", {}, decided ? "Pokračuješ s " : "Odpovede od všetkých – vyber, s kým pokračovať"),
+          decided ? el("b", {}, nameOf(msg.chosen)) : null,
+        ),
+      );
+      const grid = el("div", { class: "grid" });
+      for (const ans of msg.answers) {
+        const body = el("div", { class: "body answer-body", "data-key": `${msg.id}:${ans.provider}` });
+        fillAnswer(body, ans);
+        const foot = el("div", { class: "foot" });
+        if (msg.chosen === ans.provider) {
+          foot.append(el("span", { class: "badge-chosen" }, icon("check"), "Vybraté"));
+        } else if (!ans.pending && !ans.error && ans.text) {
+          foot.append(el("button", { class: "btn small primary", type: "button", onclick: () => choose(msg.id, ans.provider) }, "Pokračovať s týmto"));
+        }
+        foot.append(el("div", { class: "spacer" }), answerActions(msg, ans));
+        grid.append(el("div", { class: `card${msg.chosen === ans.provider ? " chosen" : ""}` }, whoLine(ans.provider, ans.model), body, foot));
+      }
+      wrap.append(grid);
+      return wrap;
+    }
+    return el("div");
+  }
+
+  function renderThread(keepScroll) {
+    const stick = keepScroll ? isNearBottom() : true;
+    thread.replaceChildren();
+    const hasCompare = current && current.messages.some((m) => m.role === "compare");
+    document.body.classList.toggle("wide", Boolean(hasCompare));
+    if (!S) return;
+    if (!current || !current.messages.length) {
+      thread.append(renderWelcome());
+      renderTitle();
+      return;
+    }
+    const box = el("div", { class: "msgs" });
+    for (const m of current.messages) box.append(renderMessage(m));
+    thread.append(box);
+    renderTitle();
+    if (stick) scrollToBottom();
+  }
+
+  function replaceMessage(msg) {
+    const old = thread.querySelector(`.msg[data-id="${msg.id}"]`);
+    if (!old) return renderThread(true);
+    const stick = isNearBottom();
+    old.replaceWith(renderMessage(msg));
+    if (stick) scrollToBottom();
+  }
+
+  // ---------- streamovanie ----------
+
+  function findAnswer(msgId, provider) {
+    if (!current) return null;
+    const msg = current.messages.find((m) => m.id === msgId);
+    if (!msg) return null;
+    if (msg.role === "assistant") return { msg, ans: msg };
+    if (msg.role === "compare") {
+      const ans = msg.answers.find((a) => a.provider === provider);
+      return ans ? { msg, ans } : null;
+    }
+    return null;
+  }
+
+  const dirty = new Map();
+  let frame = 0;
+  function scheduleRender(msgId, provider) {
+    dirty.set(`${msgId}:${provider}`, { msgId, provider });
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const stick = isNearBottom();
+      for (const { msgId: id, provider: p } of dirty.values()) {
+        const hit = findAnswer(id, p);
+        const body = thread.querySelector(`[data-key="${id}:${p}"]`);
+        if (hit && body) {
+          fillAnswer(body, hit.ans);
+          if (body.classList.contains("body") && hit.ans.pending) body.scrollTop = body.scrollHeight;
+        }
+      }
+      dirty.clear();
+      if (stick) scrollToBottom();
+    });
+  }
+
+  api.onDelta(({ convId, msgId, provider, delta }) => {
+    if (!current || current.id !== convId) return;
+    const hit = findAnswer(msgId, provider);
+    if (!hit) return;
+    hit.ans.text = (hit.ans.text || "") + delta;
+    hit.ans.pending = true;
+    scheduleRender(msgId, provider);
+  });
+
+  api.onUpdate(({ convId, msgId, provider, patch, running }) => {
+    if (running === false) refreshConvs();
+    if (!current || current.id !== convId) return;
+    const hit = findAnswer(msgId, provider);
+    if (!hit) return;
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null) delete hit.ans[k];
+      else hit.ans[k] = v;
+    }
+    if (running !== undefined) setRunning(running);
+    if (patch.pending === false) replaceMessage(hit.msg);
+    else scheduleRender(msgId, provider);
+  });
+
+  let isRunning = false;
+  function setRunning(on) {
+    isRunning = Boolean(on);
+    document.body.classList.toggle("running", isRunning);
+    updateSendButton();
+  }
+
+  function updateSendButton() {
+    $("send").disabled = !isRunning && (!input.value.trim() || !enabledProviders().length);
+    $("send").title = isRunning ? `Zastaviť (${MOD}.)` : "Odoslať";
+  }
+
+  // ---------- akcie ----------
+
+  function newConv() {
+    current = null;
+    setRunning(false);
+    renderThread();
+    renderConvs();
+    renderSwitcher();
+    renderComposerHint();
+    input.focus();
+  }
+
+  async function openConv(id) {
+    const conv = await api.getConv(id);
+    if (!conv) {
+      await refreshConvs();
+      return;
+    }
+    current = conv;
+    setRunning(conv.running);
+    renderThread();
+    renderConvs();
+    renderSwitcher();
+    renderComposerHint();
+    input.focus();
+  }
+
+  async function sendMessage() {
+    if (isRunning) {
+      if (current) api.stop(current.id);
+      return;
+    }
+    const text = input.value.trim();
+    if (!text) return;
+    if (!enabledProviders().length) {
+      openSettings("models");
+      return;
+    }
+    try {
+      const conv = await api.send({ convId: current && current.id, text, mode: askAll ? "all" : "single", provider: askAll ? undefined : activeProvider() });
+      input.value = "";
+      autosize();
+      current = conv;
+      setRunning(true);
+      if (askAll) setAskAll(false); // ďalej pokračuje vybraný model
+      renderThread();
+      await refreshConvs();
+    } catch (err) {
+      toast(cleanError(err));
+    }
+  }
+
+  function cleanError(err) {
+    return String((err && err.message) || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+  }
+
+  async function retry(msgId, provider) {
+    if (!current || isRunning) return;
+    try {
+      const conv = await api.retry({ convId: current.id, msgId, provider });
+      if (conv) {
+        current = conv;
+        setRunning(true);
+        renderThread(true);
+      }
+    } catch (err) {
+      toast(cleanError(err));
+    }
+  }
+
+  async function choose(msgId, provider) {
+    if (!current) return;
+    const conv = await api.choose({ convId: current.id, msgId, provider });
+    if (conv) {
+      current = conv;
+      const msg = current.messages.find((m) => m.id === msgId);
+      if (msg) replaceMessage(msg);
+      renderSwitcher();
+      renderComposerHint();
+      refreshConvs();
+      toast(`Pokračuješ s ${nameOf(provider)}`);
+      input.focus();
+    }
+  }
+
+  // ---------- písanie ----------
+
+  function autosize() {
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, window.innerHeight * 0.4)}px`;
+  }
+
+  input.addEventListener("input", () => {
+    autosize();
+    updateSendButton();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    const mod = e.metaKey || e.ctrlKey;
+    const sendOnEnter = !S || S.sendKey !== "mod-enter";
+    if ((sendOnEnter && !e.shiftKey && !mod) || (!sendOnEnter && mod)) {
+      e.preventDefault();
+      if (!isRunning) sendMessage();
+    }
+  });
+  $("composer").addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendMessage();
+  });
+  $("ask-all").addEventListener("click", () => {
+    if (enabledProviders().length < 2) {
+      toast("Na porovnanie potrebuješ aspoň dva modely s API kľúčom");
+      openSettings("models");
+      return;
+    }
+    setAskAll(!askAll);
+    input.focus();
+  });
+
+  thread.addEventListener("scroll", () => $("topbar").classList.toggle("scrolled", thread.scrollTop > 4), { passive: true });
+
+  // ---------- nastavenia ----------
+
+  let settingsTab = "models";
+  const keyDrafts = {}; // otvorené polia na kľúč
+  const keyErrors = {};
+
+  function openSettings(tab) {
+    if (tab) settingsTab = tab;
+    $("settings").hidden = false;
+    renderSettings();
+    // zoznamy modelov sa načítajú až teraz (a najviac raz za deň)
+    if (settingsTab === "models" && S) for (const p of S.providers) if (p.hasKey) api.refreshModels(p.id, false);
+  }
+
+  function closeSettings() {
+    $("settings").hidden = true;
+    input.focus();
+  }
+
+  function selectSeg(container, value) {
+    for (const b of container.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.v === String(value)));
+  }
+
+  function renderSettings() {
+    if (!S) return;
+    for (const b of $("settings-tabs").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.tab === settingsTab));
+    for (const pane of document.querySelectorAll("[data-pane]")) pane.hidden = pane.dataset.pane !== settingsTab;
+
+    if (settingsTab === "models") renderProviders();
+    if (settingsTab === "answers") {
+      if (document.activeElement !== $("system")) $("system").value = S.system;
+      selectSeg($("effort"), S.effort);
+      selectSeg($("send-key"), S.sendKey);
+    }
+    if (settingsTab === "look") {
+      selectSeg($("appearance"), S.appearance);
+      selectSeg($("font-size"), S.fontSize);
+    }
+    if (settingsTab === "data") {
+      $("version").textContent = S.version;
+      $("about").textContent = `Electron ${S.electron} · funguje od macOS 11 Big Sur`;
+    }
+  }
+
+  function renderProviders() {
+    const list = $("provider-list");
+    const focusedId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.keyFor : null;
+    list.replaceChildren();
+    for (const p of S.providers) {
+      const status = p.hasKey
+        ? el("span", { class: "status ok" }, `Kľúč ••••${p.keyTail}`)
+        : el("span", { class: "status" }, "Bez kľúča");
+      const sw = el("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(p.hasKey && p.on), "aria-label": `Zapnúť ${p.name}`, disabled: !p.hasKey });
+      sw.addEventListener("click", async () => applyState(await api.setProvider(p.id, { on: !p.on })));
+
+      const head = el("div", { class: "prov-head" }, glyph(p.id), el("div", {}, el("div", { class: "name" }, `${p.name} `, el("span", { class: "small" }, p.vendor)), status), el("div", { class: "spacer" }), sw);
+      const body = el("div", { class: "prov-body" });
+
+      // model
+      if (p.hasKey) {
+        const sel = el("select", { "aria-label": `Model ${p.name}` });
+        const models = p.models.includes(p.model) || !p.model ? p.models : [p.model, ...p.models];
+        for (const m of models) sel.append(el("option", { value: m, selected: m === p.model }, m));
+        sel.addEventListener("change", async () => applyState(await api.setProvider(p.id, { model: sel.value })));
+        const refresh = el("button", { class: "btn small", type: "button", title: "Načítať aktuálny zoznam modelov" }, "Obnoviť");
+        refresh.addEventListener("click", async () => {
+          refresh.disabled = true;
+          const res = await api.refreshModels(p.id, true);
+          if (res.error) toast(res.error, 5000);
+          else toast(`${p.name}: zoznam modelov obnovený`);
+          applyState(res);
+        });
+        body.append(el("label", {}, "Model"), sel, refresh);
+      }
+
+      // kľúč
+      if (!p.hasKey || keyDrafts[p.id] !== undefined) {
+        const inp = el("input", { class: "text", type: "password", placeholder: p.keyHint, "data-key-for": p.id, "aria-label": `API kľúč ${p.name}`, spellcheck: "false" });
+        inp.value = keyDrafts[p.id] || "";
+        inp.addEventListener("input", () => (keyDrafts[p.id] = inp.value));
+        const save = el("button", { class: "btn small primary", type: "button" }, "Uložiť");
+        const doSave = async () => {
+          const v = inp.value.trim();
+          if (!v) return;
+          save.disabled = true;
+          save.textContent = "Overujem…";
+          const res = await api.setKey(p.id, v);
+          if (res.ok) {
+            delete keyDrafts[p.id];
+            delete keyErrors[p.id];
+            toast(`${p.name} je pripojený${res.count ? ` · ${res.count} modelov` : ""}`);
+          } else {
+            keyErrors[p.id] = res.error;
+          }
+          applyState(res.state);
+        };
+        save.addEventListener("click", doSave);
+        inp.addEventListener("keydown", (e) => e.key === "Enter" && doSave());
+        body.append(el("label", {}, "API kľúč"), inp, save);
+        if (keyErrors[p.id]) body.append(el("div", { class: "err" }, keyErrors[p.id]));
+        const links = el("div", { class: "links" }, el("button", { class: "link", type: "button", onclick: () => api.openExternal(p.keyUrl) }, `Získať kľúč u ${p.vendor} ↗`));
+        if (p.hasKey) links.append(el("button", { class: "link", type: "button", onclick: () => { delete keyDrafts[p.id]; delete keyErrors[p.id]; renderProviders(); } }, "Zrušiť"));
+        body.append(el("span"), links);
+        if (focusedId === p.id) setTimeout(() => inp.focus());
+      } else {
+        const links = el(
+          "div",
+          { class: "links" },
+          el("button", { class: "link", type: "button", onclick: () => { keyDrafts[p.id] = ""; renderProviders(); } }, "Zmeniť kľúč"),
+          el("button", { class: "link", type: "button", onclick: async () => applyState((await api.setKey(p.id, "")).state) }, "Odstrániť kľúč"),
+        );
+        body.append(el("span"), links);
+      }
+      list.append(el("div", { class: "prov" }, head, body));
+    }
+  }
+
+  $("settings-tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    settingsTab = b.dataset.tab;
+    renderSettings();
+  });
+  $("open-settings").addEventListener("click", () => openSettings());
+  $("close-settings").addEventListener("click", closeSettings);
+  $("settings").addEventListener("mousedown", (e) => {
+    if (e.target === $("settings")) closeSettings();
+  });
+
+  const segHandler = (id, key, map = (v) => v) =>
+    $(id).addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (b) applyState(await api.setSettings({ [key]: map(b.dataset.v) }));
+    });
+  segHandler("effort", "effort");
+  segHandler("send-key", "sendKey");
+  segHandler("appearance", "appearance");
+  segHandler("font-size", "fontSize", Number);
+
+  let systemTimer = null;
+  $("system").addEventListener("input", () => {
+    clearTimeout(systemTimer);
+    systemTimer = setTimeout(() => api.setSettings({ system: $("system").value }).then((s) => (S = s)), 400);
+  });
+
+  $("export").addEventListener("click", async () => {
+    if (await api.exportData()) toast("Rozhovory exportované");
+  });
+  $("open-data").addEventListener("click", () => api.openData());
+  $("clear").addEventListener("click", async () => {
+    if (await api.clearData()) {
+      await refreshConvs();
+      newConv();
+      toast("Rozhovory vymazané");
+    }
+  });
+  $("check-updates").addEventListener("click", () => api.checkUpdates());
+
+  // ---------- skratky a príkazy ----------
+
+  async function toggleSidebar() {
+    applyState(await api.setSettings({ sidebar: !S.sidebar }));
+  }
+
+  function runCommand(name) {
+    if (name === "new") newConv();
+    else if (name === "settings") ($("settings").hidden ? openSettings() : closeSettings());
+    else if (name === "toggle-all") $("ask-all").click();
+    else if (name === "stop") current && api.stop(current.id);
+    else if (name === "toggle-sidebar") toggleSidebar();
+    else if (name === "search") {
+      if (!S.sidebar) toggleSidebar();
+      $("search").focus();
+    } else if (name.startsWith("provider:")) selectProvider(name.slice(9));
+  }
+
+  api.onCommand(runCommand);
+  api.onFullscreen((on) => document.body.classList.toggle("fullscreen", on));
+  $("new-chat").addEventListener("click", newConv);
+  $("toggle-sidebar").addEventListener("click", toggleSidebar);
+  $("search").addEventListener("input", (e) => {
+    filter = e.target.value;
+    renderConvs();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (!$("settings").hidden) closeSettings();
+      else if (isRunning && current) api.stop(current.id);
+    }
+  });
+  window.addEventListener("resize", autosize);
+
+  // ---------- štart ----------
+
+  (async () => {
+    applyState(await api.getState());
+    api.onState(applyState);
+    await refreshConvs();
+    renderThread();
+    if (!enabledProviders().length) openSettings("models");
+    else input.focus();
+  })();
+})();

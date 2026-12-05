@@ -1,0 +1,422 @@
+// Priame napojenie na modely cez ich API – bez webových stránok.
+//
+//   claude  – Anthropic Messages API (oficiálne SDK @anthropic-ai/sdk)
+//   chatgpt – OpenAI Chat Completions
+//   grok    – xAI (rozhranie kompatibilné s OpenAI)
+//   gemini  – Google Gemini API
+//
+// Všetko beží v hlavnom procese; kľúče sa do okna nikdy neposielajú.
+
+const Anthropic = require("@anthropic-ai/sdk").default;
+
+// Na testovanie s falošným serverom (AGENTI_TEST_BASE='{"claude":"http://…"}')
+let TEST_BASE = {};
+try {
+  TEST_BASE = JSON.parse(process.env.AGENTI_TEST_BASE || "{}");
+} catch {
+  TEST_BASE = {};
+}
+
+const PROVIDERS = [
+  {
+    id: "claude",
+    name: "Claude",
+    vendor: "Anthropic",
+    keyUrl: "https://platform.claude.com/settings/keys",
+    keyHint: "sk-ant-…",
+    defaultModel: "claude-opus-5-5",
+    fallbackModels: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"],
+  },
+  {
+    id: "chatgpt",
+    name: "ChatGPT",
+    vendor: "OpenAI",
+    keyUrl: "https://platform.openai.com/api-keys",
+    keyHint: "sk-…",
+    base: "https://api.openai.com/v1",
+    defaultModel: "",
+    fallbackModels: [],
+  },
+  {
+    id: "grok",
+    name: "Grok",
+    vendor: "xAI",
+    keyUrl: "https://console.x.ai/",
+    keyHint: "xai-…",
+    base: "https://api.x.ai/v1",
+    defaultModel: "",
+    fallbackModels: [],
+  },
+  {
+    id: "gemini",
+    name: "Gemini",
+    vendor: "Google",
+    keyUrl: "https://aistudio.google.com/apikey",
+    keyHint: "AIza…",
+    base: "https://generativelanguage.googleapis.com/v1beta",
+    defaultModel: "",
+    fallbackModels: [],
+  },
+];
+
+const byId = Object.fromEntries(PROVIDERS.map((p) => [p.id, p]));
+const baseOf = (id) => TEST_BASE[id] || byId[id].base;
+
+// Modely Claude, ktoré podporujú serverovú zálohu pri odmietnutí
+// (beta „server-side-fallback-2026-07-01“ s fallbacks: "default").
+const CLAUDE_SERVER_FALLBACK = new Set(["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
+// Modely Claude, ktoré poznajú nastavenie úsilia (output_config.effort)
+const claudeSupportsEffort = (model) =>
+  /^claude-(opus|sonnet|haiku|fable|mythos)-5/.test(model) || /^claude-opus-4-[5-8]/.test(model);
+
+// ---------- chyby ----------
+
+class ProviderError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function friendlyError(providerId, status, detail) {
+  const name = byId[providerId] ? byId[providerId].name : providerId;
+  const d = detail ? ` (${String(detail).slice(0, 200)})` : "";
+  if (status === 401) return `${name}: neplatný API kľúč. Skontroluj ho v Nastaveniach.`;
+  if (status === 402) return `${name}: na účte nie je kredit. Dobi ho u poskytovateľa.${d}`;
+  if (status === 403) return `${name}: prístup zamietnutý.${d}`;
+  if (status === 404) return `${name}: model neexistuje alebo k nemu nemáš prístup.${d}`;
+  if (status === 429) return `${name}: prekročený limit požiadaviek alebo kreditu. Skús to o chvíľu.${d}`;
+  if (status === 529 || status === 503) return `${name}: služba je preťažená. Skús to o chvíľu.`;
+  if (status >= 500) return `${name}: chyba na strane servera (${status}).`;
+  if (status) return `${name}: chyba ${status}.${d}`;
+  return `${name}: ${detail || "nepodarilo sa spojiť so serverom. Skontroluj pripojenie."}`;
+}
+
+async function httpError(providerId, res) {
+  let detail = "";
+  try {
+    const body = await res.text();
+    try {
+      const j = JSON.parse(body);
+      detail = (j.error && (j.error.message || j.error)) || j.message || body;
+      if (Array.isArray(j) && j[0] && j[0].error) detail = j[0].error.message;
+    } catch {
+      detail = body;
+    }
+  } catch {
+    /* nič */
+  }
+  return new ProviderError(friendlyError(providerId, res.status, typeof detail === "string" ? detail : JSON.stringify(detail)), res.status);
+}
+
+// ---------- história rozhovoru ----------
+
+// messages: [{ role: "user"|"assistant", text, raw? }]
+// Po sebe idúce správy s rovnakou rolou sa zlúčia (niektoré API to vyžadujú).
+function normalize(messages) {
+  const out = [];
+  for (const m of messages) {
+    if (!m.text && !m.raw) continue;
+    const last = out[out.length - 1];
+    if (last && last.role === m.role) {
+      last.text = `${last.text}\n\n${m.text}`;
+      last.raw = null;
+    } else {
+      out.push({ role: m.role, text: m.text || "", raw: m.raw || null });
+    }
+  }
+  while (out.length && out[0].role !== "user") out.shift();
+  return out;
+}
+
+// ---------- SSE ----------
+
+async function* sseEvents(res, signal) {
+  const decoder = new TextDecoder();
+  let buf = "";
+  const reader = res.body.getReader();
+  try {
+    while (true) {
+      if (signal && signal.aborted) return;
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.search(/\r?\n\r?\n/)) !== -1) {
+        const chunk = buf.slice(0, idx);
+        buf = buf.slice(idx).replace(/^\r?\n\r?\n/, "");
+        const data = chunk
+          .split(/\r?\n/)
+          .filter((l) => l.startsWith("data:"))
+          .map((l) => l.slice(5).replace(/^ /, ""))
+          .join("\n");
+        if (data) yield data;
+      }
+    }
+    if (buf.trim().startsWith("data:")) yield buf.trim().slice(5).trim();
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      /* nič */
+    }
+  }
+}
+
+// ---------- Claude (Anthropic SDK) ----------
+
+function claudeClient(key) {
+  return new Anthropic({
+    apiKey: key,
+    baseURL: TEST_BASE.claude || undefined,
+    maxRetries: 2,
+  });
+}
+
+async function streamClaude({ key, model, system, messages, effort, signal }, onText) {
+  const client = claudeClient(key);
+  const history = normalize(messages).map((m) => ({
+    role: m.role,
+    // Odpoveď od rovnakého modelu Claude sa vracia nezmenená (aj s blokmi uvažovania).
+    content: m.raw && m.raw.provider === "claude" && m.raw.model === model ? m.raw.content : m.text,
+  }));
+
+  const params = { model, max_tokens: 64000, messages: history };
+  if (system) params.system = system;
+  if (effort && claudeSupportsEffort(model)) params.output_config = { effort };
+
+  let stream;
+  if (CLAUDE_SERVER_FALLBACK.has(model)) {
+    stream = client.beta.messages.stream(
+      { ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" },
+      { signal },
+    );
+  } else {
+    stream = client.messages.stream(params, { signal });
+  }
+  stream.on("text", (delta) => onText(delta));
+
+  let final;
+  try {
+    final = await stream.finalMessage();
+  } catch (err) {
+    if (err instanceof Anthropic.APIUserAbortError || (signal && signal.aborted)) throw err;
+    if (err instanceof Anthropic.APIConnectionError) throw new ProviderError(friendlyError("claude", 0), 0);
+    if (err instanceof Anthropic.APIError) {
+      const msg = err.error && err.error.error && err.error.error.message;
+      throw new ProviderError(friendlyError("claude", err.status, msg || err.message), err.status);
+    }
+    throw err;
+  }
+
+  const text = final.content
+    .filter((b) => b.type === "text")
+    .map((b) => b.text)
+    .join("");
+  const result = {
+    text,
+    model: final.model || model,
+    raw: { provider: "claude", model: final.model || model, content: final.content },
+  };
+  if (final.stop_reason === "refusal") {
+    result.notice = "Claude túto požiadavku odmietol.";
+    if (final.stop_details && final.stop_details.explanation) result.notice += ` ${final.stop_details.explanation}`;
+    result.raw = null; // odmietnutú odpoveď do histórie nevraciame
+  } else if (final.stop_reason === "max_tokens") {
+    result.notice = "Odpoveď bola skrátená – dosiahla maximálnu dĺžku.";
+  }
+  return result;
+}
+
+async function listClaude(key) {
+  const client = claudeClient(key);
+  const ids = [];
+  try {
+    for await (const m of client.models.list({ limit: 100 })) ids.push(m.id);
+  } catch (err) {
+    if (err instanceof Anthropic.APIConnectionError) throw new ProviderError(friendlyError("claude", 0), 0);
+    if (err instanceof Anthropic.APIError) throw new ProviderError(friendlyError("claude", err.status, err.message), err.status);
+    throw err;
+  }
+  return ids.filter((id) => id.startsWith("claude"));
+}
+
+// ---------- OpenAI a xAI ----------
+
+async function streamOpenAI(providerId, { key, model, system, messages, signal }, onText) {
+  const msgs = [];
+  if (system) msgs.push({ role: "system", content: system });
+  for (const m of normalize(messages)) msgs.push({ role: m.role, content: m.text });
+
+  let res;
+  try {
+    res = await fetch(`${baseOf(providerId)}/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model, messages: msgs, stream: true }),
+      signal,
+    });
+  } catch (err) {
+    if (signal && signal.aborted) throw err;
+    throw new ProviderError(friendlyError(providerId, 0), 0);
+  }
+  if (!res.ok) throw await httpError(providerId, res);
+
+  let text = "";
+  let finish = null;
+  let servedModel = model;
+  for await (const data of sseEvents(res, signal)) {
+    if (data === "[DONE]") break;
+    let j;
+    try {
+      j = JSON.parse(data);
+    } catch {
+      continue;
+    }
+    if (j.error) throw new ProviderError(friendlyError(providerId, 0, j.error.message || JSON.stringify(j.error)));
+    if (j.model) servedModel = j.model;
+    const choice = j.choices && j.choices[0];
+    if (!choice) continue;
+    const delta = choice.delta && choice.delta.content;
+    if (delta) {
+      text += delta;
+      onText(delta);
+    }
+    if (choice.finish_reason) finish = choice.finish_reason;
+  }
+  const result = { text, model: servedModel };
+  if (finish === "length") result.notice = "Odpoveď bola skrátená – dosiahla maximálnu dĺžku.";
+  if (finish === "content_filter") result.notice = "Odpoveď zastavil filter obsahu.";
+  return result;
+}
+
+const OPENAI_EXCLUDE = /(audio|realtime|tts|transcribe|image|embedding|search|instruct|moderation|dall-e|whisper|babbage|davinci|codex|computer-use|deep-research)/i;
+
+async function listOpenAI(providerId, key) {
+  let res;
+  try {
+    res = await fetch(`${baseOf(providerId)}/models`, { headers: { authorization: `Bearer ${key}` } });
+  } catch {
+    throw new ProviderError(friendlyError(providerId, 0), 0);
+  }
+  if (!res.ok) throw await httpError(providerId, res);
+  const j = await res.json();
+  const ids = (j.data || []).map((m) => m.id);
+  if (providerId === "grok") return ids.filter((id) => /^grok/i.test(id) && !/(image|imagine|video)/i.test(id));
+  return ids.filter((id) => /^(gpt-|o\d|chatgpt)/i.test(id) && !OPENAI_EXCLUDE.test(id));
+}
+
+// ---------- Gemini ----------
+
+async function streamGemini({ key, model, system, messages, signal }, onText) {
+  const body = {
+    contents: normalize(messages).map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] })),
+  };
+  if (system) body.systemInstruction = { parts: [{ text: system }] };
+
+  let res;
+  try {
+    res = await fetch(`${baseOf("gemini")}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (err) {
+    if (signal && signal.aborted) throw err;
+    throw new ProviderError(friendlyError("gemini", 0), 0);
+  }
+  if (!res.ok) throw await httpError("gemini", res);
+
+  let text = "";
+  let finish = null;
+  let blocked = null;
+  for await (const data of sseEvents(res, signal)) {
+    let j;
+    try {
+      j = JSON.parse(data);
+    } catch {
+      continue;
+    }
+    if (j.error) throw new ProviderError(friendlyError("gemini", j.error.code, j.error.message));
+    if (j.promptFeedback && j.promptFeedback.blockReason) blocked = j.promptFeedback.blockReason;
+    const cand = j.candidates && j.candidates[0];
+    if (!cand) continue;
+    const parts = (cand.content && cand.content.parts) || [];
+    for (const p of parts) {
+      if (p.text && !p.thought) {
+        text += p.text;
+        onText(p.text);
+      }
+    }
+    if (cand.finishReason) finish = cand.finishReason;
+  }
+  const result = { text, model };
+  if (blocked) result.notice = `Gemini požiadavku zablokoval (${blocked}).`;
+  else if (finish === "MAX_TOKENS") result.notice = "Odpoveď bola skrátená – dosiahla maximálnu dĺžku.";
+  else if (finish && !["STOP", "FINISH_REASON_UNSPECIFIED"].includes(finish) && !text) result.notice = `Gemini odpoveď zastavil (${finish}).`;
+  return result;
+}
+
+const GEMINI_EXCLUDE = /(embedding|image|tts|audio|live|robotics|computer-use|aqa|learnlm|veo|imagen)/i;
+
+async function listGemini(key) {
+  let res;
+  try {
+    res = await fetch(`${baseOf("gemini")}/models?pageSize=1000`, { headers: { "x-goog-api-key": key } });
+  } catch {
+    throw new ProviderError(friendlyError("gemini", 0), 0);
+  }
+  if (!res.ok) throw await httpError("gemini", res);
+  const j = await res.json();
+  return (j.models || [])
+    .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+    .map((m) => String(m.name || "").replace(/^models\//, ""))
+    .filter((id) => /^gemini/i.test(id) && !GEMINI_EXCLUDE.test(id));
+}
+
+// ---------- výber predvoleného modelu ----------
+
+function versionOf(id) {
+  const m = id.match(/(\d+(?:[.-]\d+)?)/);
+  return m ? parseFloat(m[1].replace("-", ".")) : 0;
+}
+
+// Najlepší rozumný model zo zoznamu: najnovšia verzia, plnohodnotný (nie mini/lite),
+// stabilný (nie preview) a bez dátumu v názve.
+function pickDefault(providerId, ids) {
+  if (!ids || !ids.length) return "";
+  const p = byId[providerId];
+  if (p.defaultModel && ids.includes(p.defaultModel)) return p.defaultModel;
+  const score = (id) => {
+    let s = versionOf(id) * 100;
+    if (/(mini|nano|lite|flash-8b|small)/i.test(id)) s -= 40;
+    if (/flash/i.test(id)) s -= 15;
+    if (/(preview|exp|experimental|beta)/i.test(id)) s -= 20;
+    if (/\d{4}-?\d{2}-?\d{2}|\d{4}$/.test(id)) s -= 5;
+    if (/(pro|opus)/i.test(id)) s += 10;
+    if (/latest/i.test(id)) s += 2;
+    s -= id.length * 0.01;
+    return s;
+  };
+  return ids.slice().sort((a, b) => score(b) - score(a))[0];
+}
+
+// ---------- verejné rozhranie ----------
+
+async function stream(providerId, options, onText) {
+  if (providerId === "claude") return streamClaude(options, onText);
+  if (providerId === "chatgpt" || providerId === "grok") return streamOpenAI(providerId, options, onText);
+  if (providerId === "gemini") return streamGemini(options, onText);
+  throw new Error(`Neznámy poskytovateľ ${providerId}`);
+}
+
+async function listModels(providerId, key) {
+  let ids;
+  if (providerId === "claude") ids = await listClaude(key);
+  else if (providerId === "gemini") ids = await listGemini(key);
+  else ids = await listOpenAI(providerId, key);
+  return Array.from(new Set(ids)).sort();
+}
+
+module.exports = { PROVIDERS, byId, stream, listModels, pickDefault, normalize, ProviderError, friendlyError };

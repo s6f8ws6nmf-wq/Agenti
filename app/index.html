@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="sk">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>Agenti</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <div class="side-top drag">
+          <div class="traffic-space"></div>
+          <button type="button" class="icon-btn" id="new-chat" title="Nový rozhovor (⌘N)" aria-label="Nový rozhovor">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 4H6a2.5 2.5 0 0 0-2.5 2.5v7.5A2.5 2.5 0 0 0 6 16.5h7.5A2.5 2.5 0 0 0 16 14V9.5"/><path d="M14.6 3.2a1.4 1.4 0 0 1 2 2L10.4 11.5l-2.7.7.7-2.7z"/></svg>
+          </button>
+        </div>
+        <div class="search">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
+          <input id="search" type="search" placeholder="Hľadať" autocomplete="off" spellcheck="false" />
+        </div>
+        <nav id="convs" aria-label="Rozhovory"></nav>
+        <div class="side-bottom">
+          <button type="button" class="side-btn" id="open-settings" title="Nastavenia (⌘,)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 6h8M15 6h1M4 14h1M8 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="6.5" cy="14" r="1.8"/></svg>
+            <span>Nastavenia</span>
+          </button>
+        </div>
+      </aside>
+
+      <main id="main">
+        <header id="topbar" class="drag">
+          <button type="button" class="icon-btn" id="toggle-sidebar" title="Bočný panel (⌘⇧S)" aria-label="Bočný panel">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.8" y="4" width="14.4" height="12" rx="2.6"/><path d="M7.6 4v12"/></svg>
+          </button>
+          <div id="conv-title"></div>
+          <div class="spacer"></div>
+          <div id="switcher" role="tablist" aria-label="Model"></div>
+        </header>
+
+        <section id="thread" tabindex="-1"></section>
+
+        <footer id="composer-wrap">
+          <form id="composer" autocomplete="off">
+            <textarea id="input" rows="1" placeholder="Napíš správu…" spellcheck="true"></textarea>
+            <div class="composer-row">
+              <button type="button" id="ask-all" class="chip" aria-pressed="false" title="Opýtať sa všetkých naraz (⌘⇧A)">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1.6"/><rect x="11" y="3" width="6" height="6" rx="1.6"/><rect x="3" y="11" width="6" height="6" rx="1.6"/><rect x="11" y="11" width="6" height="6" rx="1.6"/></svg>
+                <span>Opýtať sa všetkých</span>
+              </button>
+              <span id="composer-hint" class="hint"></span>
+              <div class="spacer"></div>
+              <button type="submit" id="send" class="send" title="Odoslať" aria-label="Odoslať">
+                <svg class="i-send" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9"/></svg>
+                <svg class="i-stop" viewBox="0 0 20 20"><rect x="6" y="6" width="8" height="8" rx="1.6" fill="currentColor"/></svg>
+              </button>
+            </div>
+          </form>
+          <div class="foot-note" id="foot-note"></div>
+        </footer>
+      </main>
+    </div>
+
+    <div id="settings" class="sheet-backdrop" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="sheet-head">
+          <h2 id="settings-title">Nastavenia</h2>
+          <div class="segmented" id="settings-tabs" role="tablist">
+            <button type="button" data-tab="models" aria-selected="true">Modely</button>
+            <button type="button" data-tab="answers">Odpovede</button>
+            <button type="button" data-tab="look">Vzhľad</button>
+            <button type="button" data-tab="data">Údaje</button>
+          </div>
+          <button type="button" class="icon-btn" id="close-settings" title="Zavrieť (Esc)" aria-label="Zavrieť">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>
+          </button>
+        </div>
+        <div class="sheet-body">
+          <section data-pane="models">
+            <p class="lead">Agenti sa s modelmi rozprávajú priamo cez ich API. Ku každému pridaj API kľúč – uloží sa zašifrovaný v Kľúčenke macOS.</p>
+            <div id="provider-list"></div>
+            <p class="small">Používanie API sa platí podľa spotreby u každého poskytovateľa, oddelene od predplatného Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced.</p>
+          </section>
+
+          <section data-pane="answers" hidden>
+            <div class="field">
+              <label for="system">Pokyny pre všetky modely</label>
+              <textarea id="system" rows="5" placeholder="Napr. Odpovedaj po slovensky, stručne a vecne."></textarea>
+              <div class="small">Pošlú sa ako systémové pokyny na začiatku každého rozhovoru.</div>
+            </div>
+            <div class="field">
+              <label>Úsilie Claude <span class="small">(koľko premýšľa pred odpoveďou)</span></label>
+              <div class="segmented" id="effort">
+                <button type="button" data-v="low">Nízke</button>
+                <button type="button" data-v="medium">Stredné</button>
+                <button type="button" data-v="high">Vysoké</button>
+                <button type="button" data-v="xhigh">Veľmi vys.</button>
+                <button type="button" data-v="max">Max</button>
+              </div>
+              <div class="small">Vyššie úsilie = dôkladnejšie, ale pomalšie a drahšie odpovede.</div>
+            </div>
+            <div class="field">
+              <label>Odoslanie správy</label>
+              <div class="segmented" id="send-key">
+                <button type="button" data-v="enter">Enter</button>
+                <button type="button" data-v="mod-enter">⌘ Enter</button>
+              </div>
+            </div>
+          </section>
+
+          <section data-pane="look" hidden>
+            <div class="field">
+              <label>Vzhľad</label>
+              <div class="segmented" id="appearance">
+                <button type="button" data-v="system">Podľa systému</button>
+                <button type="button" data-v="light">Svetlý</button>
+                <button type="button" data-v="dark">Tmavý</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Veľkosť písma</label>
+              <div class="segmented" id="font-size">
+                <button type="button" data-v="13">Malé</button>
+                <button type="button" data-v="14">Stredné</button>
+                <button type="button" data-v="16">Veľké</button>
+                <button type="button" data-v="18">Najväčšie</button>
+              </div>
+            </div>
+          </section>
+
+          <section data-pane="data" hidden>
+            <div class="rows">
+              <div class="row-item">
+                <div><b>Exportovať rozhovory</b><div class="small">Uloží všetky rozhovory do súboru JSON.</div></div>
+                <button type="button" class="btn" id="export">Exportovať…</button>
+              </div>
+              <div class="row-item">
+                <div><b>Priečinok s údajmi</b><div class="small">Rozhovory a nastavenia sú uložené len na tomto Macu.</div></div>
+                <button type="button" class="btn" id="open-data">Otvoriť</button>
+              </div>
+              <div class="row-item">
+                <div><b>Vymazať rozhovory</b><div class="small">API kľúče a nastavenia ostanú.</div></div>
+                <button type="button" class="btn danger" id="clear">Vymazať…</button>
+              </div>
+              <div class="row-item">
+                <div><b>Agenti <span id="version"></span></b><div class="small" id="about"></div></div>
+                <button type="button" class="btn" id="check-updates">Skontrolovať aktualizácie</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" role="status" hidden></div>
+
+    <script src="node_modules/marked/lib/marked.umd.js"></script>
+    <script src="node_modules/dompurify/dist/purify.js"></script>
+    <script src="glyphs.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

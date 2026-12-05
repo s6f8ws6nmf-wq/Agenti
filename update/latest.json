@@ -1,29 +1,30 @@
 {
-  "version": "1.4.2",
-  "date": "2026-12-04",
+  "version": "2.0.0",
+  "date": "2026-12-05",
   "notes": [
-    "Aplikácia už nie je spomalená",
-    "Grok sa znova načíta",
-    "Prihlásenie do Google: poctivá identita Electronu namiesto predstierania Firefoxu",
-    "Z panela nástrojov odstránené tlačidlo nastavení"
+    "Úplne nová aplikácia: vlastné rozhranie, modely priamo cez API (Claude, ChatGPT, Grok, Gemini)",
+    "Opýtať sa všetkých: odpovede všetkých modelov vedľa seba, vyberieš, s kým pokračovať",
+    "Rýchla, bez webových stránok – Grok aj Gemini fungujú",
+    "Kompaktné nastavenia: API kľúče, modely, pokyny, vzhľad, údaje",
+    "Po aktualizácii pridaj v Nastaveniach (⌘,) API kľúče"
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.4.2/app.asar",
-      "sha256": "168dbe81525627fe7a37de5d199850b61fcaf477a700470c258ba7aec90ce3f1",
-      "size": 245058
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/2.0.0/app.asar",
+      "sha256": "1b7459d5ac7669183dc802d6604cccaf20736b9bce3ddf5157108451cbc1ba4e",
+      "size": 4103027
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.4.2/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/2.0.0/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }
   ],
   "full": {
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0.dmg",
-    "x64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0.dmg"
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-2.0.0-AppleSilicon.zip",
+    "x64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-2.0.0-Intel.zip"
   }
 }

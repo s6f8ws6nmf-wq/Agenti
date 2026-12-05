@@ -44,7 +44,38 @@ const version = require(path.join(ROOT, "app", "package.json")).version;
 const dist = path.join(ROOT, "dist");
 fs.mkdirSync(dist, { recursive: true });
 const asarPath = path.join(dist, "app.asar");
-execFileSync("npx", ["--yes", "@electron/asar@3.4.1", "pack", path.join(ROOT, "app"), asarPath], { stdio: "inherit" });
+// Do balíka ide app/ bez node_modules + len produkčné knižnice (a ich závislosti),
+// osekané o zdrojové mapy, typy a ESM varianty – appka používa CommonJS.
+const stage = path.join(dist, "stage");
+fs.rmSync(stage, { recursive: true, force: true });
+fs.mkdirSync(stage, { recursive: true });
+for (const f of fs.readdirSync(path.join(ROOT, "app"))) {
+  if (f === "node_modules" || f.startsWith(".")) continue;
+  fs.cpSync(path.join(ROOT, "app", f), path.join(stage, f), { recursive: true });
+}
+const appModules = path.join(ROOT, "app", "node_modules");
+const needed = new Set();
+const queue = Object.keys(require(path.join(ROOT, "app", "package.json")).dependencies || {});
+while (queue.length) {
+  const name = queue.shift();
+  if (needed.has(name)) continue;
+  const pkgFile = path.join(appModules, name, "package.json");
+  if (!fs.existsSync(pkgFile)) throw new Error(`Chýba knižnica ${name} – spusti: cd app && npm install`);
+  needed.add(name);
+  queue.push(...Object.keys(JSON.parse(fs.readFileSync(pkgFile, "utf8")).dependencies || {}));
+}
+const keepFile = (f) => !/\.(map|d\.ts|d\.mts|d\.cts|mjs|mts|ts|md)$/i.test(f) || /^(LICENSE|README)/i.test(f);
+for (const name of needed) {
+  fs.cpSync(path.join(appModules, name), path.join(stage, "node_modules", name), {
+    recursive: true,
+    filter: (src) => {
+      const rel = path.relative(path.join(appModules, name), src);
+      if (/(^|\/)(src|test|tests|docs|bin|node_modules)(\/|$)/.test(rel)) return false;
+      return fs.statSync(src).isDirectory() || keepFile(path.basename(src));
+    },
+  });
+}
+execFileSync("npx", ["--yes", "@electron/asar@3.4.1", "pack", stage, asarPath], { stdio: "inherit" });
 const asar = fs.readFileSync(asarPath);
 const headerLen = asar.readUInt32LE(12);
 const headerHash = sha256(asar.subarray(16, 16 + headerLen).toString());
@@ -90,8 +121,7 @@ for (const name of apps) {
     cwd: parent,
     stdio: "inherit",
   });
-  // ZIPy na GitHube spojí workflow .github/workflows/dmg.yml do jedného DMG
-  full[arch] = `https://github.com/${REPO}/raw/main/download/Agenti-${version}.dmg`;
+  full[arch] = `https://github.com/${REPO}/raw/main/download/${zipName}`;
   console.log(`ZIP download/${zipName}`);
 }
 

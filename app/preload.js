@@ -1,33 +1,40 @@
+// Bezpečný most medzi oknom a hlavným procesom. API kľúče sem nikdy neprídu.
 const { contextBridge, ipcRenderer } = require("electron");
 
-const on = (channel, callback) => {
-  ipcRenderer.on(channel, (_event, value) => callback(value));
+const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
+const listen = (channel) => (cb) => {
+  const fn = (_e, payload) => cb(payload);
+  ipcRenderer.on(channel, fn);
+  return () => ipcRenderer.removeListener(channel, fn);
 };
 
 contextBridge.exposeInMainWorld("agenti", {
-  // agenti a poradie
-  getState: () => ipcRenderer.invoke("state:get"),
-  select: (id) => ipcRenderer.invoke("agent:select", id),
-  move: (id, direction) => ipcRenderer.invoke("order:move", { id, direction }),
-  onState: (callback) => on("state", callback),
-  // navigácia a okno (panel nástrojov)
-  nav: (action) => ipcRenderer.invoke("nav:go", action),
-  getNav: () => ipcRenderer.invoke("nav:state"),
-  onNav: (callback) => on("nav", callback),
-  zoomWindow: () => ipcRenderer.invoke("window:zoom"),
-  // bočný panel
-  togglePanel: (tab) => ipcRenderer.invoke("panel:toggle", tab),
-  close: () => ipcRenderer.invoke("panel:close"),
-  getPanelTab: () => ipcRenderer.invoke("panel:get-tab"),
-  setPanelTab: (tab) => ipcRenderer.invoke("panel:set-tab", tab),
-  onPanelTab: (callback) => on("panel:tab", callback),
-  // sťahovanie
-  getDownloads: () => ipcRenderer.invoke("downloads:get"),
-  downloadAction: (id, action) => ipcRenderer.invoke("downloads:action", { id, action }),
-  onDownloads: (callback) => on("downloads", callback),
-  // aplikácia
-  getInfo: () => ipcRenderer.invoke("app:info"),
-  setAppearance: (value) => ipcRenderer.invoke("app:appearance", value),
-  checkUpdates: () => ipcRenderer.invoke("app:check-updates"),
-  clearData: () => ipcRenderer.invoke("app:clear-data"),
+  getState: invoke("state:get"),
+  setSettings: invoke("settings:set"),
+  setProvider: invoke("provider:set"),
+  setKey: invoke("key:set"),
+  refreshModels: invoke("models:refresh"),
+
+  listConvs: invoke("conv:list"),
+  getConv: invoke("conv:get"),
+  deleteConv: invoke("conv:delete"),
+  renameConv: invoke("conv:rename"),
+  setConvProvider: invoke("conv:set-provider"),
+
+  send: invoke("chat:send"),
+  retry: invoke("chat:retry"),
+  choose: invoke("chat:choose"),
+  stop: invoke("chat:stop"),
+
+  checkUpdates: invoke("app:check-updates"),
+  openExternal: invoke("app:open-external"),
+  openData: invoke("app:open-data"),
+  exportData: invoke("data:export"),
+  clearData: invoke("data:clear"),
+
+  onState: listen("state"),
+  onDelta: listen("chat:delta"),
+  onUpdate: listen("chat:update"),
+  onCommand: listen("command"),
+  onFullscreen: listen("fullscreen"),
 });
