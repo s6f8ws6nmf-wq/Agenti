@@ -14,6 +14,8 @@ const crypto = require("crypto");
 
 const REPO = "s6f8ws6nmf-wq/Agenti";
 const MANIFEST_URL = `https://raw.githubusercontent.com/${REPO}/main/update/agenti2/latest.json`;
+// raw.githubusercontent.com drží súbor v cache až 5 minút – API GitHubu vráti vždy aktuálny
+const MANIFEST_API = `https://api.github.com/repos/${REPO}/contents/update/agenti2/latest.json?ref=main`;
 const RELEASES_PAGE = `https://github.com/${REPO}#stiahnutie`;
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 const FIRST_CHECK_MS = 20 * 1000;
@@ -57,8 +59,8 @@ function archKey() {
   return process.arch === "arm64" ? "arm64" : "x64";
 }
 
-async function fetchBuffer(url, maxBytes) {
-  const res = await net.fetch(url, { cache: "no-store" });
+async function fetchBuffer(url, maxBytes, headers) {
+  const res = await net.fetch(url, { cache: "no-store", headers: headers || {} });
   if (!res.ok) throw new Error(`Server vrátil ${res.status} pre ${url}`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (maxBytes && buf.length > maxBytes) throw new Error("Súbor je väčší, ako sa čakalo.");
@@ -66,7 +68,12 @@ async function fetchBuffer(url, maxBytes) {
 }
 
 async function fetchManifest() {
-  const buf = await fetchBuffer(`${MANIFEST_URL}?t=${Date.now()}`, 1024 * 1024);
+  let buf;
+  try {
+    buf = await fetchBuffer(MANIFEST_API, 1024 * 1024, { Accept: "application/vnd.github.raw", "User-Agent": "Agenti-updater" });
+  } catch {
+    buf = await fetchBuffer(`${MANIFEST_URL}?t=${Date.now()}`, 1024 * 1024);
+  }
   const m = JSON.parse(buf.toString("utf8"));
   if (!m || typeof m.version !== "string") throw new Error("Neplatný manifest aktualizácie.");
   return m;
