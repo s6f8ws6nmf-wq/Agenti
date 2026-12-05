@@ -27,15 +27,15 @@ Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
    xattr -cr "/Applications/Agenti 2.0 (Apple Silicon).app"
    ```
 
-**Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.3**
+**Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.4**
 (nová farebná ikona, prihlásenie do Gemini, Nastavenia s krížikom).
-**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.12.1**.
+**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.12.2**.
 
 **Mal si nainštalovanú Agenti 2.0.x alebo 2.1.x pod názvom „Agenti“?** Tá sa už neaktualizuje.
 Vymaž ju a stiahni si obe aplikácie zhora. Agenti 2.0 pri prvom spustení prevezme rozhovory
 a prehľad útraty; API kľúče treba z bezpečnostných dôvodov vložiť znova.
 
-## Agenti 1.5.3
+## Agenti 1.5.4
 
 Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepínanie v menu **Agenti** (⌘1–⌘4).
 
@@ -44,9 +44,9 @@ Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepín
   iný prehliadač (Chrome, Firefox), skutočnú identitu Electronu akceptuje.
   Ostatné stránky (Claude, ChatGPT, Grok) ostávajú ako v 1.1.0.
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
-- **Nová farebná ikona** – tím troch AI agentov (rovnaká ako Agenti 2.0, od 1.5.2, vycentrovaná v 1.5.3).
+- **Nová farebná ikona** – tím troch AI agentov (rovnaká ako Agenti 2.0, od 1.5.2, vycentrovaná v 1.5.4).
 
-## Agenti 2.0 (2.12.1)
+## Agenti 2.0 (2.12.2)
 
 ### Ako začať
 
@@ -63,9 +63,9 @@ vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke ma
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
 
-### Novinky v 2.12.1
+### Novinky v 2.12.2
 
-- Roboti na ikone sú vycentrovaní.
+- Roboti na ikone sú presne v strede.
 
 ### Novinky v 2.12.0
 

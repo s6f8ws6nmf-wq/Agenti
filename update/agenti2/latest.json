@@ -1,22 +1,22 @@
 {
-  "version": "2.12.1",
+  "version": "2.12.2",
   "date": "2026-12-05",
   "notes": [
-    "Roboti na ikone sú vycentrovaní."
+    "Roboti na ikone sú presne v strede."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.12.1/app.asar",
-      "sha256": "9f77b624038b31e648c67085a866115c3d977c8f39284bd90ff03165022de8f5",
-      "size": 4191516
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.12.2/app.asar",
+      "sha256": "48b5e5aa082c298d72b4ce48959335c3849070dbc248225062004fe8da1f075e",
+      "size": 4191391
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.12.1/electron.icns",
-      "sha256": "289db4059d7f1b633241bcd46262658c9e30139730612018040390b924f0def7",
-      "size": 752557
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.12.2/electron.icns",
+      "sha256": "1ce88bb1cc0f87bc1e999a9297e3444cdea0e68300c3cf6edf6b00dac11632b8",
+      "size": 743503
     }
   ],
   "full": {
