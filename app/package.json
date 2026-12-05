@@ -1,7 +1,7 @@
 {
   "name": "agenti2",
   "productName": "Agenti 2.0",
-  "version": "2.7.1",
+  "version": "2.7.2",
   "private": true,
   "main": "main.js",
   "description": "Claude, ChatGPT, Grok a Gemini v jednom okne – priamo cez ich API.",

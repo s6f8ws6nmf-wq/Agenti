@@ -479,19 +479,32 @@ async function runAnswer(conv, providerId, target, history, msgId, slot = provid
   try {
     if (!key) throw new providers.ProviderError(`${providers.byId[providerId].name}: chýba API kľúč. Pridaj ho v Nastaveniach.`);
     if (!model) throw new providers.ProviderError(`${providers.byId[providerId].name}: nie je vybraný model. Vyber ho v Nastaveniach.`);
-    const result = await providers.stream(
-      providerId,
-      { key, model, system: settings.system.trim(), messages: history, effort: settings.effort, signal: controller.signal },
-      (delta) => {
-        target.text += delta;
-        pendingDelta += delta;
-        if (!flushTimer) flushTimer = setTimeout(flush, 40);
-      },
-    );
+    const attempt = (m) =>
+      providers.stream(
+        providerId,
+        { key, model: m, system: settings.system.trim(), messages: history, effort: settings.effort, signal: controller.signal },
+        (delta) => {
+          target.text += delta;
+          pendingDelta += delta;
+          if (!flushTimer) flushTimer = setTimeout(flush, 40);
+        },
+      );
+    let result;
+    try {
+      result = await attempt(model);
+    } catch (err) {
+      // Model ukončený alebo neexistuje → načítame aktuálny zoznam a skúsime iný raz.
+      const next = !controller.signal.aborted && !target.text ? await replacementModel(providerId, key, model, err) : null;
+      if (!next) throw err;
+      target.model = next;
+      send("chat:update", { convId: conv.id, msgId: msgId, provider: slot, patch: { model: next } });
+      result = await attempt(next);
+      result.notice = `Model ${model} už nie je dostupný – použitý ${next} (nastavené natrvalo).`;
+    }
     clearTimeout(flushTimer);
     flush();
     target.text = result.text;
-    target.model = result.model || model;
+    target.model = result.model || target.model;
     if (result.raw) target.raw = result.raw;
     else delete target.raw;
     if (result.notice) target.notice = result.notice;
@@ -536,6 +549,31 @@ async function runAnswer(conv, providerId, target, history, msgId, slot = provid
       running: running.has(conv.id),
     });
   }
+}
+
+const isModelGone = (err) =>
+  err instanceof providers.ProviderError &&
+  (err.status === 404 || /no longer available|not found|does not exist|model_not_found|unknown model|invalid model|decommissioned|deprecated/i.test(err.message));
+
+async function replacementModel(providerId, key, model, err) {
+  if (!isModelGone(err)) return null;
+  let ids;
+  try {
+    ids = await providers.listModels(providerId, key);
+  } catch {
+    return null;
+  }
+  ids = ids.filter((id) => id !== model);
+  if (!ids.length) return null;
+  settings.modelCache[providerId] = { at: Date.now(), ids };
+  // odporúčaný model priamo z chybovej hlášky (napr. „use models/gemini-3.5-flash-lite“)
+  const hint = /use (?:models\/)?([a-z0-9][a-z0-9._-]*[a-z0-9])/i.exec(err.message);
+  const next = hint && ids.includes(hint[1]) ? hint[1] : providers.pickDefault(providerId, ids);
+  if (!next) return null;
+  settings.models[providerId] = next;
+  saveSettings();
+  broadcastState();
+  return next;
 }
 
 function startSingle(conv, providerId, uptoIndex) {
@@ -917,7 +955,11 @@ function registerIpc() {
       delete a.usage;
       delete a.cost;
       saveConv(conv, true);
-      setImmediate(() => runAnswer(conv, a.provider, a, historyFor(conv, a.provider, a.model, i), msg.id));
+      setImmediate(async () => {
+        await runAnswer(conv, a.provider, a, historyFor(conv, a.provider, a.model, i), msg.id);
+        // nová odpoveď → súhrn sa urobí znova (ak sú aspoň dve)
+        if (!a.error && !msg.chosen) await summarize(conv, msg);
+      });
     }
     return { ...conv, running: true };
   });

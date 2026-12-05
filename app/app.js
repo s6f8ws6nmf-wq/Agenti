@@ -566,6 +566,13 @@
             statusChips(msg),
           ),
         );
+      } else if (!sum && ok.length === 1 && !decided) {
+        // odpovedal len jeden agent – jeho odpoveď ako hlavná, chyby ostatných stručne
+        const a = ok[0];
+        const body = el("div", { class: "answer-body", "data-key": `${msg.id}:${a.provider}` });
+        fillAnswer(body, a);
+        const actions = el("div", { class: "actions" }, el("button", { class: "mini", type: "button", title: "Kopírovať", onclick: () => copy(a.text) }, icon("copy")));
+        wrap.append(el("div", { class: "summary-card" }, whoLine(a.provider, a.model, a), body, actions));
       } else if (!sum && ok.length >= 2 && !decided) {
         wrap.append(
           el(
@@ -576,7 +583,11 @@
           ),
         );
       }
-      const showAll = openCompare.has(msg.id) || (!gathering && (!sum ? ok.length < 2 || decided : Boolean(sum.error)));
+      if (!gathering) {
+        const bad = msg.answers.filter((a) => a.error);
+        if (bad.length && (sum || ok.length === 1)) wrap.append(problemsLine(msg, bad));
+      }
+      const showAll = openCompare.has(msg.id) || (!gathering && (!sum ? ok.length === 0 || (decided && ok.length > 1) : Boolean(sum.error)));
       const head = el(
         "button",
         { type: "button", class: "compare-head toggle", "aria-expanded": String(Boolean(showAll)), onclick: () => {
@@ -607,6 +618,26 @@
       return wrap;
     }
     return el("div");
+  }
+
+  // Agenti, ktorí neodpovedali – krátko, s možnosťou skúsiť znova
+  function problemsLine(msg, bad) {
+    const short = (t) => String(t).replace(/^[^:]{1,40}:\s*/, "").replace(/\s*\(.*$/s, "").trim();
+    return el(
+      "div",
+      { class: "problems" },
+      ...bad.map((a) =>
+        el(
+          "span",
+          { class: "problem", title: a.error },
+          glyph(a.provider),
+          el("b", {}, nameOf(a.provider)),
+          el("span", {}, short(a.error) || "chyba"),
+          el("button", { class: "link", type: "button", onclick: () => retry(msg.id, a.provider) }, "Skúsiť znova"),
+          /kľúč|kredit|limit|Nastaveniach/i.test(a.error) ? el("button", { class: "link", type: "button", onclick: () => openSettings("models") }, "Nastavenia") : null,
+        ),
+      ),
+    );
   }
 
   function statusChips(msg) {
