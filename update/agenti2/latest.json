@@ -1,20 +1,20 @@
 {
-  "version": "2.10.1",
+  "version": "2.11.0",
   "date": "2026-12-05",
   "notes": [
-    "Vlastné ikony pre všetkých agentov (Groq, Perplexity, DeepSeek, Hugging Face, NolanAI…); vlastný agent na známej službe dostane jej ikonu."
+    "Obľúbené v bočnom paneli: pripni si prompty a rozhovory hviezdičkou; pripnutý prompt sa vloží do poľa na písanie alebo priamo do stránky agenta."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.10.1/app.asar",
-      "sha256": "7d03e8b28912147d35a17a5e8080f0c3537993ae79b518393ad9fffdba5128be",
-      "size": 4183155
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.11.0/app.asar",
+      "sha256": "a609e475e15b48971fb881ec4068c471345467d3ddff2a959218628b0805b1c1",
+      "size": 4200312
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.10.1/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.11.0/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }

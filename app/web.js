@@ -401,6 +401,38 @@ function openUrl(id, url) {
   return st;
 }
 
+// Vloží text (obľúbený prompt) do poľa na písanie na stránke agenta.
+async function insertText(id, text) {
+  if (!text) return false;
+  if (!views.get(id)) show(id);
+  const view = views.get(id);
+  if (!view) return false;
+  const wc = view.webContents;
+  if (wc.isLoading()) await new Promise((r) => { wc.once("did-stop-loading", r); setTimeout(r, 8000); });
+  wc.focus();
+  let found = false;
+  for (let i = 0; i < 12 && !found; i++) {
+    try {
+      found = await wc.executeJavaScript(`(() => {
+        const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 40 && r.height > 10 && getComputedStyle(e).visibility !== "hidden"; };
+        const cands = [...document.querySelectorAll('textarea, [contenteditable="true"], [contenteditable=""], [role="textbox"]')].filter((e) => !e.disabled && !e.readOnly && vis(e));
+        if (!cands.length) return false;
+        const pick = cands.find((e) => e === document.activeElement) || cands.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+        pick.focus();
+        if (pick.isContentEditable) { const s = getSelection(); s.selectAllChildren(pick); s.collapseToEnd(); }
+        else pick.setSelectionRange(pick.value.length, pick.value.length);
+        return true;
+      })()`);
+    } catch {
+      found = false;
+    }
+    if (!found) await new Promise((r) => setTimeout(r, 500));
+  }
+  if (!found) return false;
+  wc.insertText(text);
+  return true;
+}
+
 function removeHistory(key) {
   if (!store) return [];
   if (key === "*") store.set("webHistory", []);
@@ -503,4 +535,4 @@ function remove(id) {
 
 const downloadURL = (url) => ses && ses.downloadURL(url);
 
-module.exports = { historyList, removeHistory, openUrl, downloadURL, SITES, setSites, remove, ELECTRON_UA, CHROME_UA, isGoogle, userAgentFor, init, show, layout, navigate, clearData, reset, stateOf };
+module.exports = { insertText, historyList, removeHistory, openUrl, downloadURL, SITES, setSites, remove, ELECTRON_UA, CHROME_UA, isGoogle, userAgentFor, init, show, layout, navigate, clearData, reset, stateOf };

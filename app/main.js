@@ -82,6 +82,7 @@ const DEFAULTS = {
   order: [], // poradie agentov v rýchlej voľbe (id); neuvedení idú na koniec v pôvodnom poradí
   summarizer: "auto", // súhrnná odpoveď z porovnania: "auto", "off" alebo id agenta
   custom: [], // pridaní agenti [{ id, name, web, api, model, color, preset }]
+  favorites: [], // pripnuté v bočnom paneli [{ id, kind: "prompt"|"conv"|"web", title, text?, conv?, agent?, url?, code?, at }]
 };
 
 let settings = { ...DEFAULTS };
@@ -202,6 +203,40 @@ function applyCustom() {
   PROVIDER_IDS.push(...providers.PROVIDERS.map((p) => p.id));
   web.setSites(settings.custom);
 }
+
+// ---------- obľúbené (pripnuté prompty a rozhovory) ----------
+const MAX_FAVORITES = 200;
+function sanitizeFavorites(list) {
+  if (!Array.isArray(list)) return [];
+  const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+  const seen = new Set();
+  const out = [];
+  for (const f of list) {
+    if (!f || typeof f !== "object" || !["prompt", "conv", "web"].includes(f.kind)) continue;
+    const item = { id: str(f.id, 80) || `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, kind: f.kind, title: str(f.title, 200).trim(), at: Number(f.at) || Date.now() };
+    if (f.kind === "prompt") {
+      item.text = str(f.text, 20000);
+      if (!item.text.trim()) continue;
+    } else if (f.kind === "conv") {
+      item.conv = str(f.conv, 80);
+      item.agent = str(f.agent, 80);
+      if (!item.conv) continue;
+    } else {
+      item.url = str(f.url, 2000);
+      item.agent = str(f.agent, 80);
+      item.code = Boolean(f.code);
+      if (!/^https:\/\//i.test(item.url) || !item.agent) continue;
+    }
+    const dedupe = item.kind + ":" + (item.text || item.conv || item.url);
+    if (seen.has(item.id) || seen.has(dedupe)) continue;
+    seen.add(item.id);
+    seen.add(dedupe);
+    out.push(item);
+    if (out.length >= MAX_FAVORITES) break;
+  }
+  return out;
+}
+const favoritesList = () => sanitizeFavorites(settings.favorites);
 
 const customOf = (id) => settings.custom.find((c) => c.id === id);
 
@@ -1107,6 +1142,13 @@ function registerIpc() {
     if (rect) web.layout({ x: rect.x * zoom, y: rect.y * zoom, width: rect.width * zoom, height: rect.height * zoom });
     return true;
   });
+  handle("favorites:list", () => favoritesList());
+  handle("favorites:save", (list) => {
+    settings.favorites = sanitizeFavorites(list);
+    saveSettings();
+    return favoritesList();
+  });
+  handle("web:insert", ({ id, text } = {}) => (PROVIDER_IDS.includes(id) ? web.insertText(id, String(text || "")) : false));
   handle("webhistory:list", () => web.historyList());
   handle("webhistory:remove", (key) => web.removeHistory(typeof key === "string" ? key : ""));
   handle("web:open", ({ id, url } = {}) => (PROVIDER_IDS.includes(id) ? web.openUrl(id, String(url || "")) : null));

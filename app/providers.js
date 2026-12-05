@@ -85,7 +85,7 @@ const PRESETS = [
   { key: "qwen", name: "Qwen", vendor: "Alibaba", web: "https://chat.qwen.ai/", api: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", keyUrl: "https://modelstudio.console.alibabacloud.com/", keyHint: "sk-…", color: "#615ced" },
   { key: "kimi", name: "Kimi", vendor: "Moonshot AI", web: "https://www.kimi.com/", api: "https://api.moonshot.ai/v1", keyUrl: "https://platform.moonshot.ai/console/api-keys", keyHint: "sk-…", color: "#1f2937" },
   { key: "huggingface", name: "Hugging Face", vendor: "tisíce otvorených modelov", web: "https://huggingface.co/chat/", api: "https://router.huggingface.co/v1", model: "openai/gpt-oss-120b", keyUrl: "https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained", keyHint: "hf_…", color: "#ff9d00",
-    help: "Kľúč (token) vytvoríš na huggingface.co → Settings → Access Tokens → Create new token: typ Fine-grained, zaškrtni „Make calls to Inference Providers“, ulož a skopíruj (začína hf_). Mesačne je malý kredit zadarmo, potom sa platí podľa spotreby." },
+    help: "Kľúč (token) vytvoríš na huggingface.co → Settings → Access Tokens → Create new token: typ Fine-grained, zaškrtni „Make calls to Inference Providers“, ulož a skopíruj (začína hf_). Bezplatný účet má mesačne len veľmi malý kredit (pár centov) – minie sa aj na „free“ modeloch a potom API hlási, že nemáš kredit. Zadarmo cez API je lepší Groq alebo Gemini; Hugging Face môžeš používať zadarmo aj cez web (huggingface.co/chat)." },
   { key: "openrouter", name: "OpenRouter", vendor: "stovky modelov cez jeden kľúč", api: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys", keyHint: "sk-or-…", color: "#6467f2" },
   { key: "ollama", name: "Ollama", vendor: "modely na tomto Macu", api: "http://localhost:11434/v1", keyUrl: "https://ollama.com/download", keyHint: "ľubovoľný text, napr. ollama", color: "#6b7280" },
 ];
@@ -140,6 +140,10 @@ function friendlyError(providerId, status, detail) {
   const name = byId[providerId] ? byId[providerId].name : providerId;
   const d = detail ? ` (${String(detail).slice(0, 200)})` : "";
   if (status === 401) return `${name}: neplatný API kľúč. Skontroluj ho v Nastaveniach.`;
+  const p = byId[providerId] || {};
+  const hf = p.preset === "huggingface" || /huggingface\.co/i.test(String(p.base || p.api || ""));
+  if (hf && (status === 402 || /credit|exceeded your monthly/i.test(String(detail || ""))))
+    return `${name}: bezplatný mesačný kredit Hugging Face je minutý (bezplatný účet má len pár centov mesačne, aj na „free“ modely). Obnoví sa začiatkom mesiaca, alebo si ho dobi / zaplať PRO. Zadarmo cez API odporúčam Groq alebo Gemini.`;
   if (status === 402) return `${name}: na účte nie je kredit. Dobi ho u poskytovateľa.${d}`;
   if (status === 403) return `${name}: prístup zamietnutý.${d}`;
   if (status === 404) return `${name}: model neexistuje alebo k nemu nemáš prístup.${d}`;

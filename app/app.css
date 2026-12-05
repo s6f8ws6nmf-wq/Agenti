@@ -684,3 +684,38 @@ html.mac #setup { -webkit-app-region: drag; }
 .hist-filter button { height: 20px; min-width: 22px; padding: 0 5px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; display: grid; place-items: center; }
 .hist-filter button .g { width: 12px; height: 12px; }
 .hist-filter button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+
+/* Obľúbené – pripnuté prompty a rozhovory */
+#favs { flex: 0 1 auto; max-height: 40%; min-height: 0; display: flex; flex-direction: column; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+#favs[hidden] { display: none; }
+.fav-count { font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+#fav-list { list-style: none; margin: 0; padding: 0 8px 8px; overflow-y: auto; min-height: 0; }
+#fav-list[hidden] { display: none; }
+#fav-list li { position: relative; display: flex; align-items: center; border-radius: 8px; }
+#fav-list li:hover .code-del { display: grid; }
+#fav-list li.missing .code-item { opacity: 0.5; }
+#fav-list li.dragging { opacity: 0.4; }
+#fav-list li.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+#fav-list li.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+#fav-list .code-item input { flex: 1; min-width: 0; font: inherit; border: 1px solid var(--line-strong); border-radius: 5px; padding: 2px 5px; background: var(--surface); color: var(--ink); outline: 0; }
+.fav-prompt-ic { display: grid; place-items: center; color: var(--accent); }
+.fav-prompt-ic .ic, .fav-prompt-ic svg { width: 14px; height: 14px; display: block; }
+.code-item .tag.web { background: var(--hover); color: var(--muted); }
+
+.fav-btn { display: none; width: 22px; height: 22px; flex: none; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; padding: 0; }
+.fav-btn .ic, .fav-btn svg { width: 13px; height: 13px; display: block; }
+.fav-btn:hover { background: var(--active); color: var(--ink); }
+.fav-btn.on { display: grid; color: #e0a526; }
+.conv:hover .fav-btn, .conv:focus-within .fav-btn { display: grid; }
+#hist-list .fav-btn { position: absolute; right: 28px; }
+#hist-list li:hover .fav-btn { display: grid; }
+#hist-list .fav-btn.on { display: none; }
+#hist-list li:hover .fav-btn.on { display: grid; }
+#hist-list li:hover .code-item { padding-right: 52px; }
+.user-actions { display: flex; justify-content: flex-end; gap: 2px; margin-top: -3px; opacity: 0; transition: opacity 0.12s; }
+.msg.user:hover .user-actions, .user-actions:focus-within { opacity: 1; }
+.user-actions .fav-btn { display: grid; width: auto; height: auto; }
+.user-actions .fav-btn.on { color: #e0a526; }
+#fav-prompt .ic, #fav-prompt svg { width: 17px; height: 17px; }
+#fav-prompt:disabled { opacity: 0.35; cursor: default; }
+#fav-prompt.on { color: #e0a526; }

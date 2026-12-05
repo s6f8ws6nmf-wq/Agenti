@@ -19,6 +19,16 @@
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
           <input id="search" type="search" placeholder="Hľadať" autocomplete="off" spellcheck="false" />
         </div>
+        <section id="favs" aria-label="Obľúbené" hidden>
+          <div class="code-head">
+            <button type="button" class="code-toggle" id="fav-toggle" aria-expanded="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m7 5 5 5-5 5"/></svg>
+              <span>Obľúbené</span>
+            </button>
+            <span class="fav-count" id="fav-count"></span>
+          </div>
+          <ul id="fav-list"></ul>
+        </section>
         <nav id="convs" aria-label="Rozhovory"></nav>
         <section id="web-hist" aria-label="Posledné rozhovory na webe" hidden>
           <div class="code-head">
@@ -248,6 +258,7 @@
               <button type="button" id="attach" class="icon-btn attach" title="Priložiť súbory – alebo ich pretiahni do okna" aria-label="Priložiť súbory">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 9.5-5.4 5.4a3.6 3.6 0 0 1-5.1-5.1l5.9-5.9a2.4 2.4 0 0 1 3.4 3.4l-5.9 5.9a1.2 1.2 0 0 1-1.7-1.7l5.4-5.4"/></svg>
               </button>
+              <button type="button" id="fav-prompt" class="icon-btn attach" title="Pripnúť prompt do obľúbených" aria-label="Pripnúť prompt do obľúbených" disabled></button>
               <span id="composer-hint" class="hint"></span>
               <div class="spacer"></div>
               <button type="submit" id="send" class="send" title="Odoslať" aria-label="Odoslať">

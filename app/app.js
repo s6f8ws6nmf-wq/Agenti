@@ -8,6 +8,9 @@
 
   let S = null; // stav z hlavného procesu
   let convs = [];
+  let favs = []; // obľúbené: pripnuté prompty a rozhovory
+  let favOpen = true;
+  const promptStars = new Map(); // hviezdičky pri vlastných správach → text promptu
   let current = null; // otvorený rozhovor
   let filter = "";
   let attached = []; // prílohy pripravené k ďalšej správe [{ id, name, kind, size, thumb, loading }]
@@ -54,6 +57,9 @@
     retry: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10a5.5 5.5 0 1 1-1.7-4"/><path d="M14.3 2.8v3.6h-3.6"/></svg>',
     check: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>',
     trash: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>',
+    star: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="m10 2.8 2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 8.1l5-.7z"/></svg>',
+    starOn: '<svg viewBox="0 0 20 20" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="m10 2.8 2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 8.1l5-.7z"/></svg>',
+    prompt: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h12M4 10h12M4 14.5h7"/></svg>',
     arrow: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg>',
   };
   const icon = (name) => el("span", { class: "ic", html: ICONS[name] });
@@ -182,9 +188,11 @@
         { class: "conv", role: "button", tabindex: "0", "aria-current": current && current.id === c.id ? "true" : "false", title: c.title },
         glyph(c.provider || "claude"),
         el("span", { class: "t" }, c.title),
+        favButton(isFav("conv", c.id), () => toggleFav({ kind: "conv", conv: c.id, agent: c.provider || "claude", title: c.title }), "rozhovor"),
         el("button", { class: "del", type: "button", title: "Vymazať", "aria-label": "Vymazať rozhovor", html: ICONS.trash }),
       );
       row.addEventListener("click", (e) => {
+        if (e.target.closest(".fav-btn")) return;
         if (e.target.closest(".del")) {
           e.stopPropagation();
           deleteConv(c.id);
@@ -232,6 +240,7 @@
 
   async function deleteConv(id) {
     convs = await api.deleteConv(id);
+    if (favs.some((f) => f.kind === "conv" && f.conv === id)) saveFavs(favs.filter((f) => !(f.kind === "conv" && f.conv === id)));
     if (current && current.id === id) newConv();
     renderConvs();
   }
@@ -527,7 +536,13 @@
       return el(
         "div",
         { class: "msg user", "data-id": msg.id },
-        el("div", { class: "user-col" }, files, msg.text ? el("div", { class: "bubble" }, msg.text) : null),
+        el(
+          "div",
+          { class: "user-col" },
+          files,
+          msg.text ? el("div", { class: "bubble" }, msg.text) : null,
+          msg.text ? el("div", { class: "user-actions" }, promptStar(msg.text), el("button", { class: "mini", type: "button", title: "Kopírovať prompt", onclick: () => copy(msg.text) }, icon("copy"))) : null,
+        ),
       );
     }
     if (msg.role === "assistant") {
@@ -826,6 +841,7 @@
         attachments: attached.map((a) => a.id),
       });
       input.value = "";
+      updateFavPrompt();
       attached = [];
       renderTray();
       autosize();
@@ -1825,11 +1841,207 @@
             x.kind === "code" ? el("span", { class: "tag" }, "Code") : null,
             el("span", { class: "when" }, ago(x.at)),
           ),
+          favButton(isFav("web", x.url), () => toggleFav({ kind: "web", url: x.url, agent: x.agent, code: x.kind === "code", title }), "rozhovor"),
           el("button", { type: "button", class: "code-del", title: "Odstrániť zo zoznamu", "aria-label": "Odstrániť zo zoznamu", onclick: async () => { webHist = await api.removeWebHistory(x.key); renderHist(); } }, icon("trash")),
         ),
       );
     }
   }
+
+  // ---------- obľúbené: pripnuté prompty a rozhovory ----------
+
+  try {
+    favOpen = localStorage.getItem("favOpen") !== "0";
+  } catch {
+    /* nič */
+  }
+  const favKey = (f) => (f.kind === "prompt" ? f.text : f.kind === "conv" ? f.conv : f.url);
+  function isFav(kind, value) {
+    return favs.some((f) => f.kind === kind && favKey(f) === value);
+  }
+  function promptStar(text) {
+    const b = favButton(isFav("prompt", text), () => toggleFav({ kind: "prompt", text }), "prompt", true);
+    promptStars.set(b, text);
+    return b;
+  }
+  function favButton(on, onToggle, what, mini) {
+    const label = on ? "Odopnúť z obľúbených" : `Pripnúť ${what} do obľúbených`;
+    return el("button", { type: "button", class: `fav-btn${mini ? " mini" : ""}${on ? " on" : ""}`, title: label, "aria-label": label, "aria-pressed": String(on), onclick: (e) => { e.stopPropagation(); onToggle(); } }, icon(on ? "starOn" : "star"));
+  }
+  function renderAllFavs() {
+    renderFavs();
+    renderConvs();
+    renderHist();
+    for (const [b, text] of promptStars) {
+      if (!b.isConnected) { promptStars.delete(b); continue; }
+      const on = isFav("prompt", text);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+      b.title = on ? "Odopnúť z obľúbených" : "Pripnúť prompt do obľúbených";
+      b.setAttribute("aria-label", b.title);
+      b.firstChild.innerHTML = ICONS[on ? "starOn" : "star"];
+    }
+    updateFavPrompt();
+  }
+  async function saveFavs(list) {
+    favs = await api.saveFavorites(list);
+    renderAllFavs();
+  }
+  function toggleFav(item) {
+    const key = favKey(item);
+    if (isFav(item.kind, key)) {
+      saveFavs(favs.filter((f) => !(f.kind === item.kind && favKey(f) === key)));
+      toast("Odopnuté z obľúbených");
+    } else {
+      if (!favOpen) { favOpen = true; remember("favOpen", "1"); }
+      saveFavs([{ ...item, at: Date.now() }, ...favs]);
+      toast(item.kind === "prompt" ? "Prompt pripnutý do obľúbených" : "Pripnuté do obľúbených");
+    }
+  }
+  function favTitle(f) {
+    if (f.title) return f.title;
+    if (f.kind === "prompt") return f.text.trim().split("\n")[0].slice(0, 120);
+    if (f.kind === "conv") {
+      const c = convs.find((x) => x.id === f.conv);
+      return c ? c.title : "Rozhovor";
+    }
+    return f.code ? "Úloha Claude Code" : "Rozhovor na webe";
+  }
+
+  // Pripnutý prompt: v API okne sa vloží do poľa na písanie, na webe priamo do stránky agenta.
+  async function usePrompt(text) {
+    if (webId) {
+      const ok = await api.webInsert({ id: webId, text });
+      if (ok) return toast(`Prompt vložený do ${nameOf(webId)} – odošli ho na stránke`);
+      return copy(text).then(() => toast("Pole na písanie sa nenašlo – prompt je skopírovaný, vlož ho ⌘V"));
+    }
+    const cur = input.value.trim();
+    input.value = cur ? `${input.value.replace(/\s+$/, "")}\n\n${text}` : text;
+    autosize();
+    updateSendButton();
+    updateFavPrompt();
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  async function openFav(f) {
+    if (f.kind === "prompt") return usePrompt(f.text);
+    if (f.kind === "conv") {
+      if (!convs.some((c) => c.id === f.conv)) return toast("Tento rozhovor už neexistuje");
+      if (webId) showChat();
+      return openConv(f.conv);
+    }
+    return openHist({ agent: f.agent, url: f.url });
+  }
+
+  function startFavRename(li, f) {
+    const t = li.querySelector(".t");
+    const inp = el("input", { value: favTitle(f), "aria-label": "Názov v obľúbených" });
+    t.replaceWith(inp);
+    inp.focus();
+    inp.select();
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      if (save) saveFavs(favs.map((x) => (x.id === f.id ? { ...x, title: inp.value.trim() } : x)));
+      else renderFavs();
+    };
+    inp.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") finish(true);
+      if (e.key === "Escape") finish(false);
+    });
+    inp.addEventListener("blur", () => finish(true));
+  }
+
+  let favDrag = null;
+  function renderFavs() {
+    const box = $("favs");
+    box.hidden = !favs.length;
+    if (box.hidden) return;
+    $("fav-toggle").setAttribute("aria-expanded", String(favOpen));
+    $("fav-count").textContent = favs.length;
+    const list = $("fav-list");
+    list.hidden = !favOpen;
+    list.replaceChildren();
+    const q = filter.trim().toLowerCase();
+    const items = favs.filter((f) => !q || favTitle(f).toLowerCase().includes(q) || (f.text || "").toLowerCase().includes(q));
+    if (!items.length) list.append(el("li", { class: "code-empty" }, "Nič sa nenašlo"));
+    for (const f of items) {
+      const title = favTitle(f);
+      const missing = (f.kind === "conv" && !convs.some((c) => c.id === f.conv)) || (f.kind === "web" && !providerOf(f.agent));
+      const hint = f.kind === "prompt" ? `Prompt – kliknutím ho vložíš${webId ? ` do ${nameOf(webId)}` : " do poľa na písanie"}\n\n${f.text.slice(0, 600)}` : f.kind === "conv" ? `Rozhovor · ${title}` : `${nameOf(f.agent)}${f.code ? " Code" : ""} na webe · ${title}\n${f.url}`;
+      const li = el(
+        "li",
+        { draggable: q ? null : "true", class: missing ? "missing" : null, "data-id": f.id },
+        el(
+          "button",
+          { type: "button", class: "code-item", title: `${hint}\n\nDvojklik premenuje, ťahaním zmeníš poradie.`, onclick: () => openFav(f), ondblclick: (e) => { e.preventDefault(); startFavRename(li, f); } },
+          f.kind === "prompt" ? el("span", { class: "g fav-prompt-ic" }, icon("prompt")) : glyph(f.agent || "claude"),
+          el("span", { class: "t" }, title),
+          f.kind === "web" && f.code ? el("span", { class: "tag" }, "Code") : f.kind === "web" ? el("span", { class: "tag web" }, "web") : null,
+        ),
+        el("button", { type: "button", class: "code-del", title: "Odopnúť z obľúbených", "aria-label": "Odopnúť z obľúbených", onclick: () => saveFavs(favs.filter((x) => x.id !== f.id)) }, icon("trash")),
+      );
+      li.addEventListener("dragstart", (e) => {
+        favDrag = f.id;
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", f.kind === "prompt" ? f.text : f.url || title);
+        li.classList.add("dragging");
+      });
+      li.addEventListener("dragend", () => {
+        favDrag = null;
+        li.classList.remove("dragging");
+      });
+      li.addEventListener("dragover", (e) => {
+        if (!favDrag || favDrag === f.id) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const r = li.getBoundingClientRect();
+        li.classList.toggle("drop-before", e.clientY < r.top + r.height / 2);
+        li.classList.toggle("drop-after", e.clientY >= r.top + r.height / 2);
+      });
+      li.addEventListener("dragleave", () => li.classList.remove("drop-before", "drop-after"));
+      li.addEventListener("drop", (e) => {
+        if (!favDrag) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const after = li.classList.contains("drop-after");
+        li.classList.remove("drop-before", "drop-after");
+        const moving = favs.find((x) => x.id === favDrag);
+        const rest = favs.filter((x) => x.id !== favDrag);
+        const i = rest.findIndex((x) => x.id === f.id) + (after ? 1 : 0);
+        rest.splice(i, 0, moving);
+        saveFavs(rest);
+      });
+      list.append(li);
+    }
+  }
+
+  function updateFavPrompt() {
+    const b = $("fav-prompt");
+    const text = input.value.trim();
+    const on = Boolean(text) && isFav("prompt", input.value) ;
+    b.disabled = !text;
+    b.classList.toggle("on", on);
+    b.innerHTML = ICONS[on ? "starOn" : "star"];
+    b.title = on ? "Prompt je v obľúbených (klikni pre odopnutie)" : "Pripnúť prompt do obľúbených";
+  }
+  $("fav-prompt").addEventListener("click", () => {
+    if (!input.value.trim()) return;
+    toggleFav({ kind: "prompt", text: input.value });
+  });
+  input.addEventListener("input", updateFavPrompt);
+  $("fav-toggle").addEventListener("click", () => {
+    favOpen = !favOpen;
+    remember("favOpen", favOpen ? "1" : "0");
+    renderFavs();
+  });
+  api.getFavorites().then((list) => {
+    favs = Array.isArray(list) ? list : [];
+    renderAllFavs();
+  });
 
   $("hist-toggle").addEventListener("click", () => {
     histOpen = !histOpen;
@@ -1886,6 +2098,7 @@
     filter = e.target.value;
     renderConvs();
     renderHist();
+    renderFavs();
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
