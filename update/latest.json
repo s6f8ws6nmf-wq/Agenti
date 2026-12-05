@@ -1,22 +1,22 @@
 {
-  "version": "1.5.4",
+  "version": "1.5.5",
   "date": "2026-12-05",
   "notes": [
-    "Roboti na ikone sú presne v strede."
+    "Nová oranžová ikona v štýle TC Logger."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.4/app.asar",
-      "sha256": "532d7de9c83ef953c23fbc6f0626f288d5df518beb527463ad939883c4f7aa7d",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.5/app.asar",
+      "sha256": "ee1c411eef7589d0ace3b7991cf90ab6ee2af4a6d9adba65aa21b3b23e107652",
       "size": 60450
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.4/electron.icns",
-      "sha256": "1ce88bb1cc0f87bc1e999a9297e3444cdea0e68300c3cf6edf6b00dac11632b8",
-      "size": 743503
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.5/electron.icns",
+      "sha256": "7c48e67afe72664ce41a688bb2b3ddf2c652ac83e3d95b5c6de5f1faf0ea188a",
+      "size": 413107
     }
   ],
   "full": {
