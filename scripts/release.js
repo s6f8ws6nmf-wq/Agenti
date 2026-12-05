@@ -133,13 +133,34 @@ if (patchOnly) {
     if (!plist.includes(headerHash)) throw new Error(`${appName}: v Info.plist chýba ElectronAsarIntegrity`);
     fs.writeFileSync(plistPath, plist);
 
-    // pomocné procesy: identifikátor <bundleId>.helper
+    // Pomocné procesy: Electron ich pri štarte hľadá podľa CFBundleName hlavnej appky
+    // („<CFBundleName> Helper.app/Contents/MacOS/<CFBundleName> Helper“). Keď sa
+    // nenájdu, appka hneď spadne (LOG(FATAL) „Unable to find helper app“) – preto
+    // sa premenujú spolu s appkou. Identifikátor: <bundleId>.helper.
     const frameworks = path.join(contents, "Frameworks");
     for (const helper of fs.readdirSync(frameworks).filter((n) => /Helper.*\.app$/.test(n))) {
+      const suffix = helper.replace(/^.*? Helper/, " Helper").replace(/\.app$/, ""); // " Helper (GPU)"
+      const oldName = helper.replace(/\.app$/, "");
+      const newName = `${target.bundleName}${suffix}`;
       const hp = path.join(frameworks, helper, "Contents", "Info.plist");
-      const text = fs.readFileSync(hp, "utf8").replace(/(<key>CFBundleIdentifier<\/key>\s*<string>)[^<]*\.helper/, `$1${target.bundleId}.helper`);
+      const text = fs
+        .readFileSync(hp, "utf8")
+        .replace(/(<key>CFBundleIdentifier<\/key>\s*<string>)[^<]*\.helper/, `$1${target.bundleId}.helper`)
+        .replace(/(<key>CFBundleExecutable<\/key>\s*<string>)[^<]*/, `$1${newName}`)
+        .replace(/(<key>CFBundleDisplayName<\/key>\s*<string>)[^<]*/, `$1${newName}`)
+        .replace(/(<key>CFBundleName<\/key>\s*<string>)[^<]*/, `$1${suffix === " Helper" ? target.bundleName : newName}`);
       fs.writeFileSync(hp, text);
+      if (oldName !== newName) {
+        fs.renameSync(path.join(frameworks, helper, "Contents", "MacOS", oldName), path.join(frameworks, helper, "Contents", "MacOS", newName));
+        fs.renameSync(path.join(frameworks, helper), path.join(frameworks, `${newName}.app`));
+      }
     }
+    for (const suffix of ["", " (GPU)", " (Renderer)", " (Plugin)"]) {
+      const exe = path.join(frameworks, `${target.bundleName} Helper${suffix}.app`, "Contents", "MacOS", `${target.bundleName} Helper${suffix}`);
+      if (!fs.existsSync(exe)) throw new Error(`${appName}: chýba pomocný proces ${exe} – appka by pri štarte spadla`);
+    }
+    const mainName = (plist.match(/<key>CFBundleName<\/key>\s*<string>([^<]*)/) || [])[1];
+    if (mainName !== target.bundleName) throw new Error(`${appName}: CFBundleName ${mainName} nesedí s pomocnými procesmi`);
     // nepotrebné jazyky Chromia
     const res = path.join(frameworks, "Electron Framework.framework", "Resources");
     for (const loc of fs.readdirSync(res).filter((n) => n.endsWith(".lproj") && !KEEP_LOCALES.has(n))) {

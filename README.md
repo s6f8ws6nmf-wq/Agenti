@@ -9,8 +9,8 @@ Obe majú rovnakú ikonu a **môžu byť nainštalované naraz** – každá má
 |---|---|---|
 | Čo to je | webové stránky Claude, Grok, ChatGPT a Gemini v jednom okne | každý agent cez web alebo cez API, vlastné rozhranie s porovnaním a prílohami |
 | Prihlásenie | tvoj bežný účet (predplatné Pro / Plus …) | web: tvoj účet · API: kľúč, platí sa podľa spotreby |
-| Apple Silicon | [Agenti pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-AppleSilicon.zip) | [Agenti 2.0 pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.3.0-AppleSilicon.zip) |
-| Intel | [Agenti pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-Intel.zip) | [Agenti 2.0 pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.3.0-Intel.zip) |
+| Apple Silicon | [Agenti pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-AppleSilicon.zip) | [Agenti 2.0 pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.3.1-AppleSilicon.zip) |
+| Intel | [Agenti pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-Intel.zip) | [Agenti 2.0 pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.3.1-Intel.zip) |
 
 Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
@@ -29,7 +29,7 @@ Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
 **Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.1**
 (nová ikona, prihlásenie do Gemini, Nastavenia s krížikom).
-**Agenti 2.0** sa sťahuje priamo vo verzii **2.3.0**.
+**Agenti 2.0** sa sťahuje priamo vo verzii **2.3.1**.
 
 **Mal si nainštalovanú Agenti 2.0.x alebo 2.1.x pod názvom „Agenti“?** Tá sa už neaktualizuje.
 Vymaž ju a stiahni si obe aplikácie zhora. Agenti 2.0 pri prvom spustení prevezme rozhovory
@@ -46,7 +46,7 @@ Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepín
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
 - Nová ikona (rovnaká ako Agenti 2.0).
 
-## Agenti 2.0 (2.3.0)
+## Agenti 2.0 (2.3.1)
 
 ### Ako začať
 
@@ -62,6 +62,11 @@ vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke ma
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+### Oprava v 2.3.1
+
+- Agenti 2.0 vo verziách 2.2.0 a 2.3.0 hneď po spustení spadla – pomocné procesy aplikácie
+  mali iný názov, než aký Electron hľadá. Stiahni si verziu 2.3.1.
 
 ### Novinky v 2.3.0
 
