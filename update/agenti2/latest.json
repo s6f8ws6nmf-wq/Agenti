@@ -1,22 +1,22 @@
 {
-  "version": "2.14.0",
+  "version": "2.14.1",
   "date": "2026-12-05",
   "notes": [
-    "Bočný panel s nastaviteľnou šírkou a výškou sekcií; nová oranžová ikona v štýle TC Logger."
+    "Farební roboti na ikone."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.14.0/app.asar",
-      "sha256": "94bcd51468476cb4fbc0eb31da9409f00b9f62e09431f9519a61a7130c43a3cb",
-      "size": 4184580
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.14.1/app.asar",
+      "sha256": "52cfb99d87aa1b665e9bb9cf36c57685aa9c89e5f6817bc24614af676d92e3e6",
+      "size": 4186340
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.14.0/electron.icns",
-      "sha256": "7c48e67afe72664ce41a688bb2b3ddf2c652ac83e3d95b5c6de5f1faf0ea188a",
-      "size": 413107
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.14.1/electron.icns",
+      "sha256": "748c487ab5dd1b7473f6d08073d705a17b5e3bdb7f4ec075c674f5bf399b6b91",
+      "size": 426121
     }
   ],
   "full": {
