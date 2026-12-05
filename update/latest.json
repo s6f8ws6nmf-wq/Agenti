@@ -1,22 +1,22 @@
 {
-  "version": "1.5.2",
+  "version": "1.5.3",
   "date": "2026-12-05",
   "notes": [
-    "Nová farebná ikona – tím AI agentov."
+    "Roboti na ikone sú vycentrovaní."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.2/app.asar",
-      "sha256": "42e527379996d026308265f2e74e6e632fe39a1e5827e95322a7cfc4974eee20",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.3/app.asar",
+      "sha256": "3f00a77052dd1cb6e72589e3bd719c12e753882959fc2b81e217a5101add257c",
       "size": 60450
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.2/electron.icns",
-      "sha256": "273d17b13fe0cbf7c51404a20a080e9dfa2f30ad86aa878dfd92abefda9e64fa",
-      "size": 769569
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.3/electron.icns",
+      "sha256": "289db4059d7f1b633241bcd46262658c9e30139730612018040390b924f0def7",
+      "size": 752557
     }
   ],
   "full": {
