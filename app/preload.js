@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld("agenti", {
   setSettings: invoke("settings:set"),
   setProvider: invoke("provider:set"),
   setKey: invoke("key:set"),
+  finishOnboarding: invoke("onboarding:finish"),
+  resetOnboarding: invoke("onboarding:reset"),
   refreshModels: invoke("models:refresh"),
 
   listConvs: invoke("conv:list"),

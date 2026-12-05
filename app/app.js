@@ -9,7 +9,6 @@
   let S = null; // stav z hlavného procesu
   let convs = [];
   let current = null; // otvorený rozhovor
-  let askAll = false;
   let filter = "";
   let attached = []; // prílohy pripravené k ďalšej správe [{ id, name, kind, size, thumb, loading }]
 
@@ -232,32 +231,62 @@
 
   // ---------- prepínač modelu ----------
 
+  // Prepínač: jedno tlačidlo „API“ pre všetkých agentov cez API (otázka ide všetkým
+  // naraz) a vlastné tlačidlo pre každého agenta cez web. Ak sú všetci cez API,
+  // prepínač sa nezobrazí.
+  const webProviders = () => visibleProviders().filter((p) => p.mode === "web");
+  const apiAll = () => enabledProviders().length >= 2;
+
   function renderSwitcher() {
     const sw = $("switcher");
     sw.replaceChildren();
-    const list = visibleProviders();
-    sw.hidden = list.length === 0;
-    const active = webId || activeProvider();
-    list.forEach((p) => {
-      const idx = S.providers.indexOf(p) + 1;
-      const pressed = webId ? p.id === webId : (askAll && p.enabled) || p.id === active;
+    if (!S) return;
+    const apis = enabledProviders();
+    const webs = webProviders();
+    sw.hidden = webs.length === 0;
+    if (sw.hidden) return;
+    if (apis.length) {
       const b = el(
         "button",
         {
           type: "button",
-          class: p.mode === "web" ? "web" : "",
-          "aria-pressed": String(pressed),
-          title: `${p.name} · ${p.mode === "web" ? `web ${p.site}` : p.model} (${MOD}${idx})`,
+          class: "api",
+          "aria-pressed": String(!webId),
+          title: `API – ${apis.length > 1 ? "odpovede od všetkých" : "odpovedá"}: ${apis.map((p) => p.name).join(", ")} (${MOD}⇧A)`,
         },
+        el("span", { class: "stack" }, ...apis.map((p) => glyph(p.id))),
+        el("span", { class: "n" }, "API"),
+      );
+      b.addEventListener("click", () => selectApi());
+      sw.append(b);
+    }
+    for (const p of webs) {
+      const idx = S.providers.indexOf(p) + 1;
+      const b = el(
+        "button",
+        { type: "button", class: "web", "aria-pressed": String(p.id === webId), title: `${p.name} · web ${p.site} (${MOD}${idx})` },
         glyph(p.id),
         el("span", { class: "n" }, p.name),
       );
       b.addEventListener("click", () => selectProvider(p.id));
       sw.append(b);
-    });
+    }
   }
 
-  async function selectProvider(id) {
+  function selectApi() {
+    if (!enabledProviders().length) {
+      openSettings("models");
+      toast("Žiadny agent nie je pripojený cez API");
+      return;
+    }
+    showChat();
+    api.setSettings({ view: "api" });
+    renderSwitcher();
+    renderComposerHint();
+    input.focus();
+  }
+
+  function selectProvider(id) {
     const p = providerOf(id);
     if (!p) return;
     if (!p.visible) {
@@ -266,26 +295,11 @@
       return;
     }
     if (p.mode === "web") {
-      if (askAll) setAskAll(false);
       showWeb(id);
-      api.setSettings({ provider: id });
+      api.setSettings({ view: id });
       return;
     }
-    showChat();
-    if (askAll) setAskAll(false);
-    const conv = await api.setConvProvider({ convId: current && current.id, provider: id });
-    if (current && conv) current.provider = conv.provider;
-    renderSwitcher();
-    renderComposerHint();
-    input.focus();
-  }
-
-  function setAskAll(on) {
-    askAll = Boolean(on);
-    $("ask-all").setAttribute("aria-pressed", String(askAll));
-    document.body.classList.toggle("all-mode", askAll);
-    renderSwitcher();
-    renderComposerHint();
+    selectApi();
   }
 
   function renderComposerHint() {
@@ -295,8 +309,8 @@
     let hint = "";
     if (!list.length) {
       input.placeholder = "Najprv pridaj API kľúč v Nastaveniach…";
-    } else if (askAll) {
-      input.placeholder = `Opýtať sa všetkých (${list.length})…`;
+    } else if (list.length > 1) {
+      input.placeholder = `Opýtaj sa všetkých (${list.length})…`;
       hint = list.map((x) => x.name).join(" · ");
     } else {
       input.placeholder = p && p.enabled ? `Napíš správu pre ${p.name}…` : "Napíš správu…";
@@ -417,7 +431,7 @@
     } else {
       wrap.append(
         el("h1", {}, "Čo dnes vyriešime?"),
-        el("p", {}, list.length > 1 ? `Zapni „Opýtať sa všetkých“ a porovnaj odpovede ${list.length} modelov naraz.` : "Pridaj v Nastaveniach ďalšie modely a porovnávaj ich odpovede naraz."),
+        el("p", {}, list.length > 1 ? `Otázka ide naraz všetkým ${list.length} agentom pripojeným cez API – odpovede uvidíš vedľa seba.` : "Pripoj v Nastaveniach cez API ďalších agentov a ich odpovede uvidíš vedľa seba."),
       );
       const sug = el("div", { class: "suggestions" });
       for (const s of ["Vysvetli mi jednoducho, ako funguje inflácia", "Napíš zdvorilý e-mail s ospravedlnením za meškanie", "Navrhni 5 nápadov na víkendový výlet na Slovensku", "Pomôž mi zlepšiť tento text: "]) {
@@ -510,7 +524,7 @@
           "div",
           { class: "compare-head" },
           icon("arrow"),
-          el("span", {}, decided ? "Pokračuješ s " : "Odpovede od všetkých – vyber, s kým pokračovať"),
+          el("span", {}, decided ? "Ďalšie otázky nadväzujú na odpoveď: " : "Odpovede od všetkých"),
           decided ? el("b", {}, nameOf(msg.chosen)) : null,
         ),
       );
@@ -522,7 +536,7 @@
         if (msg.chosen === ans.provider) {
           foot.append(el("span", { class: "badge-chosen" }, icon("check"), "Vybraté"));
         } else if (!ans.pending && !ans.error && ans.text) {
-          foot.append(el("button", { class: "btn small primary", type: "button", onclick: () => choose(msg.id, ans.provider) }, "Pokračovať s týmto"));
+          foot.append(el("button", { class: "btn small primary", type: "button", onclick: () => choose(msg.id, ans.provider) }, "Použiť túto odpoveď"));
         }
         foot.append(el("div", { class: "spacer" }), answerActions(msg, ans));
         grid.append(el("div", { class: `card${msg.chosen === ans.provider ? " chosen" : ""}` }, whoLine(ans.provider, ans.model, ans), body, foot));
@@ -679,8 +693,8 @@
       const conv = await api.send({
         convId: current && current.id,
         text,
-        mode: askAll ? "all" : "single",
-        provider: askAll ? undefined : activeProvider(),
+        mode: apiAll() ? "all" : "single",
+        provider: apiAll() ? undefined : activeProvider(),
         attachments: attached.map((a) => a.id),
       });
       input.value = "";
@@ -689,7 +703,6 @@
       autosize();
       current = conv;
       setRunning(true);
-      if (askAll) setAskAll(false); // ďalej pokračuje vybraný model
       renderThread();
       await refreshConvs();
     } catch (err) {
@@ -725,7 +738,7 @@
       renderSwitcher();
       renderComposerHint();
       refreshConvs();
-      toast(`Pokračuješ s ${nameOf(provider)}`);
+      toast(`Ďalšie otázky nadviažu na odpoveď ${nameOf(provider)}`);
       input.focus();
     }
   }
@@ -883,16 +896,6 @@
     e.preventDefault();
     sendMessage();
   });
-  $("ask-all").addEventListener("click", () => {
-    if (enabledProviders().length < 2) {
-      toast("Na porovnanie potrebuješ aspoň dva modely s API kľúčom");
-      openSettings("models");
-      return;
-    }
-    setAskAll(!askAll);
-    input.focus();
-  });
-
   thread.addEventListener("scroll", () => $("topbar").classList.toggle("scrolled", thread.scrollTop > 4), { passive: true });
 
   // ---------- nastavenia ----------
@@ -903,10 +906,11 @@
 
   // Okná nad aplikáciou (Nastavenia, Pomocník, O aplikácii). Webová stránka agenta je
   // natívny panel nad oknom, takže kým je niektoré otvorené, stránka sa skryje.
-  const SHEETS = ["about", "help", "settings"];
+  const SHEETS = ["about", "help", "settings", "setup"];
   const sheetOpen = () => SHEETS.some((id) => !$(id).hidden);
   function afterSheetClosed() {
     if (sheetOpen()) return;
+    if (!webId && !enabledProviders().length && webProviders().length) webId = webProviders()[0].id;
     if (webId) showWeb(webId);
     else input.focus();
   }
@@ -964,6 +968,121 @@
     });
   }
 
+  // ---------- úvodná obrazovka (prvé spustenie) ----------
+
+  let setupDraft = null; // { claude: { on, mode } }
+  const setupKeyErr = {};
+  const SUBS = { claude: "Claude Pro / Max", chatgpt: "ChatGPT Plus / Pro", grok: "SuperGrok / X Premium", gemini: "Google AI Pro" };
+
+  function openSetup() {
+    if (webId) api.webShow(null);
+    setupDraft = {};
+    for (const p of S.providers) setupDraft[p.id] = { on: p.on, mode: p.mode };
+    $("settings").hidden = true;
+    $("setup").hidden = false;
+    renderSetup();
+  }
+
+  function setupProblems() {
+    const out = [];
+    const chosen = S.providers.filter((p) => setupDraft[p.id].on);
+    if (!chosen.length) out.push("Vyber aspoň jedného agenta.");
+    for (const p of chosen) if (setupDraft[p.id].mode === "api" && !p.hasKey) out.push(`${p.name}: vlož API kľúč alebo zvoľ Web.`);
+    return out;
+  }
+
+  function renderSetup() {
+    const grid = $("setup-agents");
+    const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.setupKey : null;
+    grid.replaceChildren();
+    for (const p of S.providers) {
+      const d = setupDraft[p.id];
+      const card = el("div", { class: `setup-card${d.on ? " on" : ""}` });
+      const sw = el("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(d.on), "aria-label": `Používať ${p.name}` });
+      sw.addEventListener("click", () => {
+        d.on = !d.on;
+        renderSetup();
+      });
+      card.append(el("div", { class: "setup-head" }, glyph(p.id), el("div", { class: "setup-name" }, el("b", {}, p.name), el("span", {}, p.vendor)), el("div", { class: "spacer" }), sw));
+      if (d.on) {
+        const seg = el(
+          "div",
+          { class: "segmented" },
+          ...[["web", "Web"], ["api", "API"]].map(([v, label]) => {
+            const b = el("button", { type: "button", "aria-pressed": String(d.mode === v) }, label);
+            b.addEventListener("click", () => {
+              d.mode = v;
+              renderSetup();
+            });
+            return b;
+          }),
+        );
+        card.append(seg);
+        if (d.mode === "web") {
+          card.append(el("p", { class: "setup-note" }, `Stránka ${p.site} – prihlásiš sa svojím účtom (${SUBS[p.id] || "tvoje predplatné"} alebo zadarmo).`));
+        } else if (p.hasKey) {
+          card.append(el("p", { class: "setup-note ok" }, `API kľúč ••••${p.keyTail} je uložený.`));
+        } else {
+          const inp = el("input", { class: "text", type: "password", placeholder: p.keyHint, spellcheck: "false", "aria-label": `API kľúč ${p.name}`, "data-setup-key": p.id });
+          const save = el("button", { class: "btn small primary", type: "button" }, "Overiť");
+          const doSave = async () => {
+            const v = inp.value.trim();
+            if (!v) return;
+            save.disabled = true;
+            save.textContent = "Overujem…";
+            const res = await api.setKey(p.id, v);
+            if (res.ok) delete setupKeyErr[p.id];
+            else setupKeyErr[p.id] = res.error;
+            S = res.state;
+            renderSetup();
+          };
+          save.addEventListener("click", doSave);
+          inp.addEventListener("keydown", (e) => e.key === "Enter" && doSave());
+          card.append(el("div", { class: "setup-key" }, inp, save));
+          if (setupKeyErr[p.id]) card.append(el("p", { class: "setup-note err" }, setupKeyErr[p.id]));
+          card.append(el("button", { class: "link setup-link", type: "button", onclick: () => api.openExternal(p.keyUrl) }, `Získať API kľúč u ${p.vendor} ↗`));
+          if (focused === p.id) setTimeout(() => inp.focus());
+        }
+      } else {
+        card.append(el("p", { class: "setup-note" }, "Nepoužívať – v prepínači sa nezobrazí."));
+      }
+      grid.append(card);
+    }
+    const chosen = S.providers.filter((p) => setupDraft[p.id].on);
+    const apis = chosen.filter((p) => setupDraft[p.id].mode === "api");
+    const webs = chosen.filter((p) => setupDraft[p.id].mode === "web");
+    const parts = [];
+    if (apis.length) parts.push(`API: ${apis.map((p) => p.name).join(", ")}`);
+    if (webs.length) parts.push(`Web: ${webs.map((p) => p.name).join(", ")}`);
+    const problems = setupProblems();
+    $("setup-summary").textContent = problems.length ? problems[0] : parts.join(" · ");
+    $("setup-summary").classList.toggle("warn", problems.length > 0);
+    $("setup-done").disabled = problems.length > 0;
+  }
+
+  $("setup-done").addEventListener("click", async () => {
+    if (setupProblems().length) return;
+    const st = await api.finishOnboarding({ agents: setupDraft });
+    $("setup").hidden = true;
+    applyState(st);
+    startView();
+  });
+  $("rerun-setup").addEventListener("click", () => openSetup());
+
+  // Úvodné zobrazenie podľa nastavení (po štarte a po úvodnej obrazovke)
+  function startView() {
+    const start = providerOf(S.view);
+    if (start && start.visible && start.mode === "web") showWeb(start.id);
+    else if (!enabledProviders().length && webProviders().length) showWeb(webProviders()[0].id);
+    else {
+      showChat();
+      renderSwitcher();
+      renderComposerHint();
+      renderThread();
+      input.focus();
+    }
+  }
+
   function openSettings(tab) {
     if (tab) settingsTab = tab;
     if (webId) api.webShow(null); // stránka by inak prekryla Nastavenia
@@ -990,8 +1109,9 @@
     if (settingsTab === "models") {
       const sel = $("start-agent");
       sel.replaceChildren(
-        el("option", { value: "last", selected: S.startAgent === "last" }, "Naposledy použitého agenta"),
-        ...S.providers.map((p) => el("option", { value: p.id, selected: S.startAgent === p.id }, `${p.name} (${p.mode === "web" ? "web" : "API"})`)),
+        el("option", { value: "last", selected: S.startAgent === "last" }, "Naposledy použité"),
+        el("option", { value: "api", selected: S.startAgent === "api" || (providerOf(S.startAgent) && providerOf(S.startAgent).mode === "api") }, "API – odpovede od všetkých"),
+        ...S.providers.filter((p) => p.mode === "web").map((p) => el("option", { value: p.id, selected: S.startAgent === p.id }, `${p.name} (web)`)),
       );
       renderProviders();
     }
@@ -1316,7 +1436,7 @@
     else if (name === "downloads:open") window.DownloadsPanel.open();
     else if (name.startsWith("web:")) webId && api.webNav({ id: webId, action: name.slice(4) });
     else if (name === "settings") ($("settings").hidden ? openSettings() : closeSettings());
-    else if (name === "toggle-all") $("ask-all").click();
+    else if (name === "view:api") selectApi();
     else if (name === "stop") current && api.stop(current.id);
     else if (name === "toggle-sidebar") toggleSidebar();
     else if (name === "search") {
@@ -1351,9 +1471,8 @@
     api.onState(applyState);
     await refreshConvs();
     renderThread();
-    const start = providerOf(S.provider);
-    if (start && start.visible && start.mode === "web") showWeb(start.id);
+    if (!S.onboarded) openSetup();
     else if (!visibleProviders().length) openSettings("models");
-    else input.focus();
+    else startView();
   })();
 })();

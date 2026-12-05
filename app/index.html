@@ -77,10 +77,6 @@
               <button type="button" id="attach" class="icon-btn attach" title="Priložiť súbory – alebo ich pretiahni do okna" aria-label="Priložiť súbory">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 9.5-5.4 5.4a3.6 3.6 0 0 1-5.1-5.1l5.9-5.9a2.4 2.4 0 0 1 3.4 3.4l-5.9 5.9a1.2 1.2 0 0 1-1.7-1.7l5.4-5.4"/></svg>
               </button>
-              <button type="button" id="ask-all" class="chip" aria-pressed="false" title="Opýtať sa všetkých naraz (⌘⇧A)">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1.6"/><rect x="11" y="3" width="6" height="6" rx="1.6"/><rect x="3" y="11" width="6" height="6" rx="1.6"/><rect x="11" y="11" width="6" height="6" rx="1.6"/></svg>
-                <span>Opýtať sa všetkých</span>
-              </button>
               <span id="composer-hint" class="hint"></span>
               <div class="spacer"></div>
               <button type="submit" id="send" class="send" title="Odoslať" aria-label="Odoslať">
@@ -123,6 +119,23 @@
       </div>
     </div>
 
+    <div id="setup" hidden>
+      <div class="setup-box" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+        <img src="icon.png" alt="" width="72" height="72" />
+        <h1 id="setup-title">Vitaj v Agenti 2.0</h1>
+        <p class="setup-lead">Vyber agentov, ktorých chceš používať, a ako sa k nim pripojíš. Zmeniť to môžeš kedykoľvek v Nastaveniach.</p>
+        <div class="setup-legend">
+          <div><b>Web</b> – stránka agenta priamo v okne, prihlásiš sa svojím účtom (platí tvoje predplatné).</div>
+          <div><b>API</b> – vlastné rozhranie s API kľúčom; všetci agenti cez API odpovedajú naraz vedľa seba.</div>
+        </div>
+        <div class="setup-grid" id="setup-agents"></div>
+        <div class="setup-foot">
+          <div class="setup-summary" id="setup-summary"></div>
+          <button type="button" class="btn primary" id="setup-done">Začať</button>
+        </div>
+      </div>
+    </div>
+
     <div id="help" class="sheet-backdrop" hidden>
       <div class="sheet help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title">
         <div class="sheet-head">
@@ -139,11 +152,16 @@
         <div class="sheet-body help">
           <section data-help="start">
             <h3>Čo je Agenti 2.0</h3>
-            <p>Claude, ChatGPT, Grok a Gemini v jednom okne. Medzi agentmi prepínaš <b>prepínačom hore vpravo</b> alebo skratkami <kbd>⌘1</kbd>–<kbd>⌘4</kbd>.</p>
+            <p>Claude, ChatGPT, Grok a Gemini v jednom okne. Každého agenta pripojíš <b>cez web</b> (jeho stránka, prihlásenie účtom) alebo <b>cez API</b> (API kľúč).</p>
+            <h3>Prepínač hore vpravo</h3>
+            <ul>
+              <li><b>API</b> – jedno tlačidlo pre všetkých agentov pripojených cez API. Otázka ide všetkým naraz a odpovede vidíš vedľa seba (<kbd>⌘⇧A</kbd>).</li>
+              <li>Každý agent pripojený <b>cez web</b> má vlastné tlačidlo (<kbd>⌘1</kbd>–<kbd>⌘4</kbd>).</li>
+              <li>Ak sú všetci agenti cez API, prepínač sa nezobrazí.</li>
+            </ul>
             <h3>Prvé kroky</h3>
             <ol>
-              <li>Otvor <b>Nastavenia → Modely</b> (<kbd>⌘,</kbd>).</li>
-              <li>Pri každom agentovi vyber <b>Web</b> alebo <b>API</b> (rozdiel je v záložke <a href="#" data-goto="modes">Web a API</a>).</li>
+              <li>Pri prvom spustení si na úvodnej obrazovke vyberieš agentov a pri každom <b>Web</b> alebo <b>API</b> (rozdiel je v záložke <a href="#" data-goto="modes">Web a API</a>). Neskôr to zmeníš v <b>Nastavenia → Modely</b> (<kbd>⌘,</kbd>).</li>
               <li>Pri <b>Web</b> sa prihlás na stránke agenta svojím účtom. Pri <b>API</b> vlož API kľúč.</li>
               <li>V poli <b>Po spustení aplikácie otvoriť</b> si vyber, ktorý agent sa ukáže po štarte.</li>
             </ol>
@@ -164,7 +182,7 @@
                 <h3>API</h3>
                 <ul>
                   <li>Vlastné rýchle rozhranie Agenti 2.0 s rozhovormi v bočnom paneli.</li>
-                  <li><b>Opýtať sa všetkých</b> – porovnanie odpovedí viacerých modelov naraz.</li>
+                  <li>Otázka ide naraz všetkým agentom cez API – odpovede vedľa seba.</li>
                   <li>Prílohy, vlastné pokyny, výber modelu, prehľad útraty.</li>
                   <li>Platí sa podľa spotreby u poskytovateľa – oddelene od predplatného.</li>
                 </ul>
@@ -175,8 +193,8 @@
           <section data-help="features" hidden>
             <h3>Prílohy (API)</h3>
             <p>Súbory pretiahni do okna, vlož <kbd>⌘V</kbd> alebo klikni na spinku. Podporované sú obrázky (PNG, JPEG, GIF, WebP), PDF a textové súbory (kód, txt, md, csv, json…). Grok PDF nečíta.</p>
-            <h3>Opýtať sa všetkých (API)</h3>
-            <p><kbd>⌘⇧A</kbd> pošle otázku všetkým agentom s API kľúčom. Pri odpovedi, ktorá sa ti páči, klikni <b>Pokračovať s týmto</b>.</p>
+            <h3>Odpovede od všetkých (API)</h3>
+            <p>Každá otázka ide naraz všetkým agentom pripojeným cez API. Každý ďalej nadväzuje na svoju odpoveď; ak chceš, aby všetci nadviazali na jednu konkrétnu, klikni pri nej <b>Použiť túto odpoveď</b>.</p>
             <h3>Rozhovory</h3>
             <p>Bočný panel (<kbd>⌘⇧S</kbd>) s hľadaním (<kbd>⌘F</kbd>). Dvojklik premenuje rozhovor. Export do JSON v Nastavenia → Údaje.</p>
             <h3>Útrata</h3>
@@ -186,9 +204,9 @@
           </section>
           <section data-help="keys" hidden>
             <table class="keys">
-              <tr><td><kbd>⌘1</kbd>–<kbd>⌘4</kbd></td><td>Prepnúť agenta</td></tr>
+              <tr><td><kbd>⌘⇧A</kbd></td><td>API – odpovede od všetkých</td></tr>
+              <tr><td><kbd>⌘1</kbd>–<kbd>⌘4</kbd></td><td>Agent cez web</td></tr>
               <tr><td><kbd>⌘N</kbd></td><td>Nový rozhovor (na webe nový chat)</td></tr>
-              <tr><td><kbd>⌘⇧A</kbd></td><td>Opýtať sa všetkých</td></tr>
               <tr><td><kbd>⌘.</kbd></td><td>Zastaviť odpoveď</td></tr>
               <tr><td><kbd>Enter</kbd> / <kbd>⇧Enter</kbd></td><td>Odoslať / nový riadok (dá sa zmeniť v Nastavenia → Odpovede)</td></tr>
               <tr><td><kbd>⌘F</kbd></td><td>Hľadať v rozhovoroch</td></tr>
@@ -338,6 +356,10 @@
 
           <section data-pane="data" hidden>
             <div class="rows">
+              <div class="row-item">
+                <div><b>Úvodné nastavenie</b><div class="small">Znova vybrať agentov a spôsob ich pripojenia.</div></div>
+                <button type="button" class="btn" id="rerun-setup">Spustiť…</button>
+              </div>
               <div class="row-item">
                 <div><b>Exportovať rozhovory</b><div class="small">Uloží všetky rozhovory do súboru JSON.</div></div>
                 <button type="button" class="btn" id="export">Exportovať…</button>

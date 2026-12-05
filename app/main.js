@@ -73,8 +73,10 @@ const DEFAULTS = {
   budget: 0, // mesačný limit útraty v USD (0 = bez limitu)
   budgetWarned: "", // "YYYY-MM:80" alebo "YYYY-MM:100"
   prices: {}, // vlastné ceny modelov { model: { in, out, cacheRead } } v USD za 1M tokenov
-  modes: {}, // { claude: "web" | "api" } – ako sa agent používa (predvolene: API s kľúčom, inak web)
-  startAgent: "last", // agent po spustení: "last" alebo id
+  modes: {}, // { claude: "web" | "api" } – ako sa agent používa (predvolene web)
+  onboarded: false, // úvodná obrazovka (výber agentov a spôsobu pripojenia) už prebehla
+  startAgent: "last", // po spustení: "last", "api" (všetci cez API) alebo id agenta cez web
+  view: "api", // naposledy zobrazené: "api" alebo id agenta cez web
 };
 
 let settings = { ...DEFAULTS };
@@ -91,7 +93,13 @@ function loadSettings() {
   if (!EFFORTS.includes(settings.effort)) settings.effort = DEFAULTS.effort;
   if (!PROVIDER_IDS.includes(settings.provider)) settings.provider = "claude";
   if (!Number.isFinite(settings.budget) || settings.budget < 0) settings.budget = 0;
-  if (settings.startAgent !== "last" && !PROVIDER_IDS.includes(settings.startAgent)) settings.startAgent = "last";
+  const views = ["api", ...PROVIDER_IDS];
+  if (settings.startAgent !== "last" && !views.includes(settings.startAgent)) settings.startAgent = "last";
+  if (!views.includes(settings.view)) settings.view = "api";
+  // Staršie inštalácie (pred 2.5): agent s API kľúčom ostáva cez API.
+  if (!settings.onboarded && !Object.keys(settings.modes).length) {
+    for (const id of PROVIDER_IDS) if (settings.keys[id] && settings.keys[id].enc) settings.modes[id] = "api";
+  }
   for (const k of ["keys", "models", "enabled", "modelCache", "prices", "modes"]) {
     if (!settings[k] || typeof settings[k] !== "object") settings[k] = {};
   }
@@ -146,9 +154,7 @@ function hasKey(id) {
 
 // "web" = webová stránka agenta v okne, "api" = vlastné rozhranie cez API kľúč
 function modeOf(id) {
-  const m = settings.modes[id];
-  if (m === "web" || m === "api") return m;
-  return hasKey(id) ? "api" : "web";
+  return settings.modes[id] === "api" ? "api" : "web";
 }
 
 // Agent použiteľný v rozhovoroch cez API
@@ -183,6 +189,8 @@ function publicState() {
     effort: settings.effort,
     provider: settings.provider,
     startAgent: settings.startAgent,
+    view: settings.view,
+    onboarded: Boolean(settings.onboarded),
     sidebar: settings.sidebar,
     budget: settings.budget,
     monthCost: usage.monthTotal(settings.prices),
@@ -497,12 +505,35 @@ function registerIpc() {
     if (typeof patch.system === "string") settings.system = patch.system.slice(0, 20000);
     if (EFFORTS.includes(patch.effort)) settings.effort = patch.effort;
     if (PROVIDER_IDS.includes(patch.provider)) settings.provider = patch.provider;
-    if (patch.startAgent === "last" || PROVIDER_IDS.includes(patch.startAgent)) settings.startAgent = patch.startAgent;
+    if (["last", "api", ...PROVIDER_IDS].includes(patch.startAgent)) settings.startAgent = patch.startAgent;
+    if (["api", ...PROVIDER_IDS].includes(patch.view)) settings.view = patch.view;
     if (typeof patch.sidebar === "boolean") settings.sidebar = patch.sidebar;
     if (Number.isFinite(patch.budget) && patch.budget >= 0 && patch.budget < 1e6) {
       settings.budget = Math.round(patch.budget * 100) / 100;
       settings.budgetWarned = "";
     }
+    saveSettings();
+    broadcastState();
+    return publicState();
+  });
+
+  // Úvodná obrazovka: { agents: { claude: { on, mode } } }
+  handle("onboarding:finish", ({ agents } = {}) => {
+    for (const id of PROVIDER_IDS) {
+      const a = agents && agents[id];
+      if (!a) continue;
+      settings.enabled[id] = Boolean(a.on);
+      settings.modes[id] = a.mode === "api" ? "api" : "web";
+    }
+    const firstWeb = PROVIDER_IDS.find((id) => settings.enabled[id] !== false && modeOf(id) === "web");
+    settings.view = PROVIDER_IDS.some(isEnabled) ? "api" : firstWeb || "api";
+    settings.onboarded = true;
+    saveSettings();
+    broadcastState();
+    return publicState();
+  });
+  handle("onboarding:reset", () => {
+    settings.onboarded = false;
     saveSettings();
     broadcastState();
     return publicState();
@@ -614,7 +645,7 @@ function registerIpc() {
 
     // nevybraté porovnanie: pokračujeme s aktuálnym poskytovateľom
     const lastCompare = [...conv.messages].reverse().find((m) => m.role === "compare");
-    if (lastCompare && !lastCompare.chosen) {
+    if (mode !== "all" && lastCompare && !lastCompare.chosen) {
       const ok = lastCompare.answers.filter((a) => !a.error && a.text);
       const pick = ok.find((a) => a.provider === conv.provider) || ok[0];
       if (pick) lastCompare.chosen = pick.provider;
@@ -879,7 +910,7 @@ function buildMenu() {
       label: "Rozhovor",
       submenu: [
         { label: "Nový rozhovor", accelerator: "CmdOrCtrl+N", click: () => command("new") },
-        { label: "Opýtať sa všetkých", accelerator: "CmdOrCtrl+Shift+A", click: () => command("toggle-all") },
+        { label: "API – odpovede od všetkých", accelerator: "CmdOrCtrl+Shift+A", click: () => command("view:api") },
         { label: "Zastaviť odpoveď", accelerator: "CmdOrCtrl+.", click: () => command("stop") },
         { type: "separator" },
         ...providerItems,
@@ -1005,7 +1036,7 @@ if (!app.requestSingleInstanceLock()) {
       retry: (url) => web.downloadURL(url),
     });
     web.init({ getWindow: () => mainWindow, store, notify: send });
-    if (settings.startAgent !== "last") settings.provider = settings.startAgent;
+    if (settings.startAgent !== "last") settings.view = settings.startAgent;
     loadIndex();
     applyAppearance();
     registerIpc();

@@ -29,7 +29,7 @@ Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
 **Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.1**
 (nová ikona, prihlásenie do Gemini, Nastavenia s krížikom).
-**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.4.1**.
+**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.5.0**.
 
 **Mal si nainštalovanú Agenti 2.0.x alebo 2.1.x pod názvom „Agenti“?** Tá sa už neaktualizuje.
 Vymaž ju a stiahni si obe aplikácie zhora. Agenti 2.0 pri prvom spustení prevezme rozhovory
@@ -46,7 +46,7 @@ Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepín
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
 - Nová ikona (rovnaká ako Agenti 2.0).
 
-## Agenti 2.0 (2.4.1)
+## Agenti 2.0 (2.5.0)
 
 ### Ako začať
 
@@ -62,6 +62,20 @@ vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke ma
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+### Novinky v 2.5.0
+
+- **Úvodná obrazovka** pri prvom spustení: vyberieš agentov, ktorých chceš používať, a pri
+  každom spôsob pripojenia – *Web* alebo *API* (s overením API kľúča). Znova ju spustíš
+  v Nastavenia → Údaje → Úvodné nastavenie.
+- **Predvolene sú všetci agenti cez web.**
+- **Nový prepínač hore v okne:**
+  - **API** – jedno tlačidlo pre všetkých agentov pripojených cez API; otázka ide naraz všetkým
+    a odpovede vidíš vedľa seba (⌘⇧A). Každý nadväzuje na svoju odpoveď, tlačidlom
+    *Použiť túto odpoveď* nadviažu všetci na jednu.
+  - každý agent **cez web** má vlastné tlačidlo (⌘1–⌘4),
+  - ak sú všetci agenti cez API, prepínač sa nezobrazí.
+- Agenta vypneš v Nastavenia → Modely – zmizne z prepínača aj z odpovedí.
 
 ### Novinky v 2.4.1
 
