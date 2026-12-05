@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld("agenti", {
   setProvider: invoke("provider:set"),
   setKey: invoke("key:set"),
   finishOnboarding: invoke("onboarding:finish"),
+  saveCustom: invoke("custom:save"),
+  deleteCustom: invoke("custom:delete"),
   resetOnboarding: invoke("onboarding:reset"),
   refreshModels: invoke("models:refresh"),
 

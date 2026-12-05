@@ -13,12 +13,14 @@
 const { app, session, WebContentsView, dialog, shell } = require("electron");
 const downloads = require("./downloads");
 
-const SITES = {
+const BUILTIN_SITES = {
   claude: { url: "https://claude.ai/new", home: "claude.ai" },
   chatgpt: { url: "https://chatgpt.com/", home: "chatgpt.com" },
   grok: { url: "https://grok.com/", home: "grok.com" },
   gemini: { url: "https://gemini.google.com/app", home: "gemini.google.com" },
 };
+const SITES = { ...BUILTIN_SITES };
+const CUSTOM_TRUSTED = new Set(); // domény pridaných agentov
 
 const PARTITION = "persist:agents";
 
@@ -43,7 +45,7 @@ function hostOf(url) {
 const hostMatches = (host, domain) => host === domain || host.endsWith(`.${domain}`);
 const isTrusted = (url) => {
   const h = hostOf(url);
-  return [...TRUSTED, ...SIGNIN].some((d) => hostMatches(h, d)) || /^accounts\.google\.[a-z.]+$/.test(h);
+  return [...TRUSTED, ...SIGNIN, ...CUSTOM_TRUSTED].some((d) => hostMatches(h, d)) || /^accounts\.google\.[a-z.]+$/.test(h);
 };
 
 function isGoogle(url) {
@@ -273,7 +275,7 @@ async function clearData(parent) {
   const { response } = await dialog.showMessageBox(parent, {
     type: "warning",
     message: "Odhlásiť sa z webových verzií?",
-    detail: "Odhlási ťa zo stránok Claude, ChatGPT, Grok a Gemini v Agenti 2.0 a vymaže ich cookies, vyrovnávaciu pamäť a povolenia (mikrofón). Rozhovory cez API ostanú.",
+    detail: "Odhlási ťa zo stránok agentov (Claude, ChatGPT, Grok, Gemini a pridaných) v Agenti 2.0 a vymaže ich cookies, vyrovnávaciu pamäť a povolenia (mikrofón). Rozhovory cez API ostanú.",
     buttons: ["Odhlásiť", "Zrušiť"],
     defaultId: 1,
     cancelId: 1,
@@ -311,6 +313,42 @@ function reset() {
   activeId = null;
 }
 
+// Hlavná doména (bez www/chat./app.…) – aby fungovalo aj prihlásenie na jej subdoménach.
+function siteDomain(host) {
+  const parts = host.split(".");
+  if (parts.length <= 2) return host;
+  const two = parts.slice(-2).join(".");
+  return /^(co|com|org|net|ac|gov)\.[a-z]{2}$/.test(two) ? parts.slice(-3).join(".") : two;
+}
+
+// Pridaní agenti: [{ id, web }] – nahradí predchádzajúci zoznam.
+function setSites(list) {
+  for (const id of Object.keys(SITES)) if (!BUILTIN_SITES[id]) delete SITES[id];
+  CUSTOM_TRUSTED.clear();
+  for (const c of list || []) {
+    if (!c.web) continue;
+    const home = hostOf(c.web);
+    if (!home) continue;
+    SITES[c.id] = { url: c.web, home };
+    CUSTOM_TRUSTED.add(siteDomain(home));
+  }
+  for (const id of [...views.keys()]) if (!SITES[id]) remove(id);
+}
+
+function remove(id) {
+  const view = views.get(id);
+  if (!view) return;
+  views.delete(id);
+  const win = getWindow();
+  try {
+    if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
+    view.webContents.close();
+  } catch {
+    /* nič */
+  }
+  if (activeId === id) activeId = null;
+}
+
 const downloadURL = (url) => ses && ses.downloadURL(url);
 
-module.exports = { downloadURL, SITES, ELECTRON_UA, CHROME_UA, isGoogle, userAgentFor, init, show, layout, navigate, clearData, reset, stateOf };
+module.exports = { downloadURL, SITES, setSites, remove, ELECTRON_UA, CHROME_UA, isGoogle, userAgentFor, init, show, layout, navigate, clearData, reset, stateOf };

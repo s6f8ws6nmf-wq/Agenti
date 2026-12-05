@@ -1,22 +1,20 @@
 {
-  "version": "2.5.0",
+  "version": "2.6.0",
   "date": "2026-12-05",
   "notes": [
-    "Úvodná obrazovka: vyber agentov a pri každom Web alebo API (znova: Nastavenia → Údaje → Úvodné nastavenie)",
-    "Predvolene sú všetci agenti cez web",
-    "Prepínač: jedno tlačidlo API (otázka ide naraz všetkým agentom cez API, odpovede vedľa seba) a vlastné tlačidlo pre každého agenta cez web; ak sú všetci cez API, prepínač sa nezobrazí"
+    "Pridanie ďalších agentov (Perplexity, Le Chat, DeepSeek, Copilot, Meta AI, Qwen, Kimi, OpenRouter, Groq, Ollama) a vlastných agentov – webová adresa a/alebo API kompatibilné s OpenAI."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.5.0/app.asar",
-      "sha256": "7eb289597e77e42a4940ae2ffb6ef77bc9264be6f43856f41aa56c53f7f84c16",
-      "size": 4110798
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.6.0/app.asar",
+      "sha256": "1e6a20d872518674451a2873d39aad272c3af348ad4a0359c983aa6ea7ac9e4e",
+      "size": 4134051
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.5.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.6.0/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }

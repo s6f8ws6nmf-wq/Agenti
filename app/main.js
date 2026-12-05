@@ -14,6 +14,7 @@ const web = require("./web");
 const downloads = require("./downloads");
 
 const IS_MAC = process.platform === "darwin";
+// Zoznam sa mení pri pridaní/odstránení agenta (mení sa na mieste).
 const PROVIDER_IDS = providers.PROVIDERS.map((p) => p.id);
 const APPEARANCES = ["system", "light", "dark"];
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
@@ -77,6 +78,7 @@ const DEFAULTS = {
   onboarded: false, // úvodná obrazovka (výber agentov a spôsobu pripojenia) už prebehla
   startAgent: "last", // po spustení: "last", "api" (všetci cez API) alebo id agenta cez web
   view: "api", // naposledy zobrazené: "api" alebo id agenta cez web
+  custom: [], // pridaní agenti [{ id, name, web, api, model, color, preset }]
 };
 
 let settings = { ...DEFAULTS };
@@ -91,6 +93,7 @@ function loadSettings() {
   }
   if (!APPEARANCES.includes(settings.appearance)) settings.appearance = DEFAULTS.appearance;
   if (!EFFORTS.includes(settings.effort)) settings.effort = DEFAULTS.effort;
+  applyCustom();
   if (!PROVIDER_IDS.includes(settings.provider)) settings.provider = "claude";
   if (!Number.isFinite(settings.budget) || settings.budget < 0) settings.budget = 0;
   const views = ["api", ...PROVIDER_IDS];
@@ -104,6 +107,74 @@ function loadSettings() {
     if (!settings[k] || typeof settings[k] !== "object") settings[k] = {};
   }
 }
+
+// ---------- pridaní agenti ----------
+
+const MAX_CUSTOM = 20;
+const CUSTOM_COLORS = ["#6366f1", "#0ea5e9", "#14b8a6", "#22c55e", "#eab308", "#f97316", "#ef4444", "#ec4899", "#a855f7", "#64748b"];
+
+// Webová adresa: len https. API: https, alebo http na tomto počítači (Ollama, LM Studio).
+function cleanUrl(value, kind) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  let u;
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    throw new Error(`${kind === "web" ? "Webová" : "API"} adresa nie je platná.`);
+  }
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+  if (u.protocol !== "https:" && !(kind === "api" && u.protocol === "http:" && local)) {
+    throw new Error(kind === "web" ? "Webová adresa musí začínať https://." : "API adresa musí začínať https:// (http:// len pre localhost).");
+  }
+  if (u.username || u.password) throw new Error("Adresa nesmie obsahovať meno ani heslo.");
+  u.hash = "";
+  return kind === "api" ? u.toString().replace(/\/+$/, "") : u.toString();
+}
+
+function sanitizeCustom(list) {
+  const out = [];
+  const seen = new Set();
+  for (const c of Array.isArray(list) ? list : []) {
+    if (!c || typeof c !== "object" || !/^c-[0-9a-f]{6,16}$/.test(c.id) || seen.has(c.id)) continue;
+    const name = String(c.name || "").trim().slice(0, 40);
+    let webUrl = "";
+    let apiUrl = "";
+    try {
+      webUrl = cleanUrl(c.web, "web");
+      apiUrl = cleanUrl(c.api, "api");
+    } catch {
+      continue;
+    }
+    if (!name || (!webUrl && !apiUrl)) continue;
+    const preset = providers.PRESETS.find((x) => x.key === c.preset);
+    seen.add(c.id);
+    out.push({
+      id: c.id,
+      name,
+      web: webUrl,
+      api: apiUrl,
+      model: String(c.model || "").trim().slice(0, 200),
+      color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : CUSTOM_COLORS[out.length % CUSTOM_COLORS.length],
+      preset: preset ? preset.key : "",
+      vendor: preset ? preset.vendor : "",
+      keyUrl: preset ? preset.keyUrl || "" : "",
+      keyHint: preset ? preset.keyHint || "" : "",
+    });
+    if (out.length >= MAX_CUSTOM) break;
+  }
+  return out;
+}
+
+function applyCustom() {
+  settings.custom = sanitizeCustom(settings.custom);
+  providers.setCustom(settings.custom);
+  PROVIDER_IDS.length = 0;
+  PROVIDER_IDS.push(...providers.PROVIDERS.map((p) => p.id));
+  web.setSites(settings.custom);
+}
+
+const customOf = (id) => settings.custom.find((c) => c.id === id);
 
 let saveTimer = null;
 function saveSettings() {
@@ -154,6 +225,9 @@ function hasKey(id) {
 
 // "web" = webová stránka agenta v okne, "api" = vlastné rozhranie cez API kľúč
 function modeOf(id) {
+  const c = customOf(id);
+  if (c && !c.api) return "web";
+  if (c && !c.web) return "api";
   return settings.modes[id] === "api" ? "api" : "web";
 }
 
@@ -196,10 +270,18 @@ function publicState() {
     monthCost: usage.monthTotal(settings.prices),
     encryption: safeStorage.isEncryptionAvailable(),
     rekey: (settings.migratedKeys || []).filter((id) => PROVIDER_IDS.includes(id) && !hasKey(id)),
+    presets: providers.PRESETS.map((x) => ({ key: x.key, name: x.name, vendor: x.vendor, web: x.web || "", api: x.api || "", model: x.model || "", color: x.color })),
     providers: providers.PROVIDERS.map((p) => ({
       id: p.id,
       name: p.name,
       vendor: p.vendor,
+      custom: Boolean(p.custom),
+      color: p.color || "",
+      canWeb: Boolean(web.SITES[p.id]),
+      canApi: !p.custom || Boolean(p.base),
+      webUrl: p.custom ? p.web : "",
+      apiUrl: p.custom ? p.base : "",
+      customModel: p.custom ? p.defaultModel : "",
       keyUrl: p.keyUrl,
       keyHint: p.keyHint,
       hasKey: hasKey(p.id),
@@ -207,7 +289,7 @@ function publicState() {
       enabled: isEnabled(p.id),
       visible: isVisible(p.id),
       mode: modeOf(p.id),
-      site: web.SITES[p.id].home,
+      site: web.SITES[p.id] ? web.SITES[p.id].home : "",
       on: settings.enabled[p.id] !== false,
       model: modelFor(p.id),
       models: (settings.modelCache[p.id] && settings.modelCache[p.id].ids) || p.fallbackModels,
@@ -537,6 +619,69 @@ function registerIpc() {
     saveSettings();
     broadcastState();
     return publicState();
+  });
+
+  // Pridanie/úprava agenta: { id?, preset?, name, web, api, model }
+  handle("custom:save", (data) => {
+    if (!data || typeof data !== "object") throw new Error("Chýbajú údaje.");
+    const preset = providers.PRESETS.find((x) => x.key === data.preset);
+    const old = data.id ? customOf(data.id) : null;
+    if (data.id && !old) throw new Error("Agent neexistuje.");
+    if (!old && settings.custom.length >= MAX_CUSTOM) throw new Error(`Pridať môžeš najviac ${MAX_CUSTOM} agentov.`);
+    const name = String(data.name || (preset && preset.name) || "").trim();
+    if (!name) throw new Error("Zadaj názov agenta.");
+    if (name.length > 40) throw new Error("Názov je príliš dlhý (najviac 40 znakov).");
+    const webUrl = cleanUrl(data.web !== undefined ? data.web : preset && preset.web, "web");
+    const apiUrl = cleanUrl(data.api !== undefined ? data.api : preset && preset.api, "api");
+    if (!webUrl && !apiUrl) throw new Error("Zadaj webovú adresu, API adresu alebo obe.");
+    const entry = {
+      id: old ? old.id : `c-${crypto.randomBytes(5).toString("hex")}`,
+      name,
+      web: webUrl,
+      api: apiUrl,
+      model: String(data.model !== undefined ? data.model : (preset && preset.model) || "").trim().slice(0, 200),
+      color: old ? old.color : (preset && preset.color) || CUSTOM_COLORS[settings.custom.length % CUSTOM_COLORS.length],
+      preset: old ? old.preset : preset ? preset.key : "",
+    };
+    if (old) {
+      if (old.api !== entry.api) delete settings.modelCache[entry.id];
+      settings.custom = settings.custom.map((c) => (c.id === entry.id ? entry : c));
+    } else {
+      settings.custom.push(entry);
+      settings.enabled[entry.id] = true;
+      settings.modes[entry.id] = entry.web ? "web" : "api";
+    }
+    applyCustom();
+    if (settings.view === entry.id && modeOf(entry.id) !== "web") settings.view = "api";
+    saveSettings();
+    buildMenu();
+    broadcastState();
+    return { id: entry.id, state: publicState() };
+  });
+
+  handle("custom:delete", async (id) => {
+    const c = customOf(id);
+    if (!c) return { removed: false, state: publicState() };
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      message: `Odstrániť agenta ${c.name}?`,
+      detail: "Zmizne z prepínača aj z nastavení a jeho API kľúč sa vymaže. Rozhovory ostanú.",
+      buttons: ["Odstrániť", "Zrušiť"],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (response !== 0) return { removed: false, state: publicState() };
+    settings.custom = settings.custom.filter((c) => c.id !== id);
+    for (const k of ["keys", "models", "enabled", "modelCache", "modes"]) delete settings[k][id];
+    if (settings.view === id) settings.view = "api";
+    if (settings.startAgent === id) settings.startAgent = "last";
+    if (settings.provider === id) settings.provider = "claude";
+    applyCustom();
+    web.remove(id);
+    saveSettings();
+    buildMenu();
+    broadcastState();
+    return { removed: true, state: publicState() };
   });
 
   handle("provider:set", (id, patch) => {
@@ -881,7 +1026,7 @@ function command(name) {
 function buildMenu() {
   const providerItems = providers.PROVIDERS.map((p, i) => ({
     label: p.name,
-    accelerator: `CmdOrCtrl+${i + 1}`,
+    accelerator: i < 9 ? `CmdOrCtrl+${i + 1}` : undefined,
     click: () => command(`provider:${p.id}`),
   }));
   const template = [

@@ -127,6 +127,8 @@
 
   function applyState(s) {
     S = s;
+    window.AgentCustom = {};
+    for (const p of s.providers) if (p.custom) window.AgentCustom[p.id] = { name: p.name, color: p.color };
     if (webId) {
       const p = providerOf(webId);
       if (!p || !p.visible || p.mode !== "web") showChat();
@@ -137,6 +139,10 @@
     renderSwitcher();
     renderComposerHint();
     if (!$("settings").hidden) renderSettings();
+    if (!$("setup").hidden && setupDraft) {
+      for (const p of s.providers) if (!setupDraft[p.id]) setupDraft[p.id] = { on: p.on, mode: p.mode };
+      renderSetup();
+    }
     if (!current) renderThread();
   }
 
@@ -264,7 +270,7 @@
       const idx = S.providers.indexOf(p) + 1;
       const b = el(
         "button",
-        { type: "button", class: "web", "aria-pressed": String(p.id === webId), title: `${p.name} · web ${p.site} (${MOD}${idx})` },
+        { type: "button", class: "web", "aria-pressed": String(p.id === webId), title: `${p.name} · web ${p.site}${idx <= 9 ? ` (${MOD}${idx})` : ""}` },
         glyph(p.id),
         el("span", { class: "n" }, p.name),
       );
@@ -1004,11 +1010,13 @@
         renderSetup();
       });
       card.append(el("div", { class: "setup-head" }, glyph(p.id), el("div", { class: "setup-name" }, el("b", {}, p.name), el("span", {}, p.vendor)), el("div", { class: "spacer" }), sw));
+      const modes = [["web", "Web"], ["api", "API"]].filter(([v]) => (v === "web" ? p.canWeb : p.canApi));
+      if (!modes.some(([v]) => v === d.mode)) d.mode = modes[0][0];
       if (d.on) {
         const seg = el(
           "div",
           { class: "segmented" },
-          ...[["web", "Web"], ["api", "API"]].map(([v, label]) => {
+          ...modes.map(([v, label]) => {
             const b = el("button", { type: "button", "aria-pressed": String(d.mode === v) }, label);
             b.addEventListener("click", () => {
               d.mode = v;
@@ -1017,7 +1025,8 @@
             return b;
           }),
         );
-        card.append(seg);
+        if (modes.length > 1) card.append(seg);
+        else card.append(el("p", { class: "setup-note" }, modes[0][0] === "web" ? "Len cez web" : "Len cez API"));
         if (d.mode === "web") {
           card.append(el("p", { class: "setup-note" }, `Stránka ${p.site} – prihlásiš sa svojím účtom (${SUBS[p.id] || "tvoje predplatné"} alebo zadarmo).`));
         } else if (p.hasKey) {
@@ -1040,7 +1049,7 @@
           inp.addEventListener("keydown", (e) => e.key === "Enter" && doSave());
           card.append(el("div", { class: "setup-key" }, inp, save));
           if (setupKeyErr[p.id]) card.append(el("p", { class: "setup-note err" }, setupKeyErr[p.id]));
-          card.append(el("button", { class: "link setup-link", type: "button", onclick: () => api.openExternal(p.keyUrl) }, `Získať API kľúč u ${p.vendor} ↗`));
+          if (p.keyUrl) card.append(el("button", { class: "link setup-link", type: "button", onclick: () => api.openExternal(p.keyUrl) }, `Získať API kľúč u ${p.vendor} ↗`));
           if (focused === p.id) setTimeout(() => inp.focus());
         }
       } else {
@@ -1146,15 +1155,16 @@
       const usable = isWeb || p.hasKey;
       const sw = el("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(usable && p.on), "aria-label": `Zapnúť ${p.name}`, disabled: !usable });
       sw.addEventListener("click", async () => applyState(await api.setProvider(p.id, { on: !p.on })));
+      const modes = [["web", "Web"], ["api", "API"]].filter(([v]) => (v === "web" ? p.canWeb : p.canApi));
       const modeSeg = el(
         "div",
-        { class: "segmented mode", role: "radiogroup", "aria-label": `${p.name}: spôsob používania` },
-        ...[["web", "Web"], ["api", "API"]].map(([v, label]) =>
+        { class: "segmented mode", role: "radiogroup", "aria-label": `${p.name}: spôsob používania`, hidden: modes.length < 2 },
+        ...modes.map(([v, label]) =>
           el("button", { type: "button", "data-v": v, "aria-pressed": String(p.mode === v), title: v === "web" ? `Stránka ${p.site} v okne` : "Vlastné rozhranie cez API kľúč", onclick: async () => p.mode !== v && applyState(await api.setProvider(p.id, { mode: v })) }, label),
         ),
       );
       const statusEl = isWeb ? el("span", { class: "status ok" }, `Web · ${p.site}`) : status;
-      const head = el("div", { class: "prov-head" }, glyph(p.id), el("div", {}, el("div", { class: "name" }, `${p.name} `, el("span", { class: "small" }, p.vendor)), statusEl), el("div", { class: "spacer" }), modeSeg, sw);
+      const head = el("div", { class: "prov-head" }, glyph(p.id), el("div", {}, el("div", { class: "name" }, `${p.name} `, el("span", { class: "small" }, p.vendor), p.custom ? el("span", { class: "custom-tag" }, "pridaný") : null), statusEl), el("div", { class: "spacer" }), modeSeg, sw);
       const body = el("div", { class: "prov-body" });
 
       if (isWeb) {
@@ -1167,12 +1177,18 @@
             el("button", { class: "link", type: "button", onclick: () => { closeSettings(); selectProvider(p.id); } }, "Otvoriť"),
           ),
         );
+        if (p.custom) body.append(el("span"), customLinks(p));
         list.append(el("div", { class: "prov" }, head, body));
         continue;
       }
 
       // model
-      if (p.hasKey) {
+      if (p.hasKey && !p.models.length) {
+        // služba nevracia zoznam modelov – názov sa napíše
+        const inp = el("input", { class: "text", value: p.model, placeholder: "názov modelu", spellcheck: "false", "aria-label": `Model ${p.name}` });
+        inp.addEventListener("change", async () => applyState(await api.setProvider(p.id, { model: inp.value })));
+        body.append(el("label", {}, "Model"), inp, el("span"));
+      } else if (p.hasKey) {
         const sel = el("select", { "aria-label": `Model ${p.name}` });
         const models = p.models.includes(p.model) || !p.model ? p.models : [p.model, ...p.models];
         for (const m of models) sel.append(el("option", { value: m, selected: m === p.model }, m));
@@ -1213,7 +1229,8 @@
         inp.addEventListener("keydown", (e) => e.key === "Enter" && doSave());
         body.append(el("label", {}, "API kľúč"), inp, save);
         if (keyErrors[p.id]) body.append(el("div", { class: "err" }, keyErrors[p.id]));
-        const links = el("div", { class: "links" }, el("button", { class: "link", type: "button", onclick: () => api.openExternal(p.keyUrl) }, `Získať kľúč u ${p.vendor} ↗`));
+        const links = el("div", { class: "links" });
+        if (p.keyUrl) links.append(el("button", { class: "link", type: "button", onclick: () => api.openExternal(p.keyUrl) }, `Získať kľúč u ${p.vendor} ↗`));
         if (p.hasKey) links.append(el("button", { class: "link", type: "button", onclick: () => { delete keyDrafts[p.id]; delete keyErrors[p.id]; renderProviders(); } }, "Zrušiť"));
         body.append(el("span"), links);
         if (focusedId === p.id) setTimeout(() => inp.focus());
@@ -1226,9 +1243,130 @@
         );
         body.append(el("span"), links);
       }
+      if (p.custom) body.append(el("span"), customLinks(p));
       list.append(el("div", { class: "prov" }, head, body));
     }
   }
+
+  function customLinks(p) {
+    const where = [p.webUrl && `web ${p.site}`, p.apiUrl && `API ${p.apiUrl.replace(/^https?:\/\//, "")}`].filter(Boolean).join(" · ");
+    return el(
+      "div",
+      { class: "links" },
+      el("span", { class: "small" }, where),
+      el("button", { class: "link", type: "button", onclick: () => openAddAgent(p) }, "Upraviť"),
+      el("button", { class: "link danger", type: "button", onclick: () => removeCustom(p) }, "Odstrániť agenta"),
+    );
+  }
+
+  async function removeCustom(p) {
+    const res = await api.deleteCustom(p.id);
+    if (!res || !res.removed) return;
+    if (webId === p.id) webId = null;
+    applyState(res.state);
+    toast(`${p.name} odstránený`);
+  }
+
+  // ---------- pridanie agenta ----------
+
+  let addEditing = null; // upravovaný agent (alebo null = nový)
+  let addPreset = null;
+
+  function presetGlyph(x) {
+    window.AgentCustom[`preset-${x.key}`] = { name: x.name, color: x.color };
+    return glyph(`preset-${x.key}`);
+  }
+
+  function openAddAgent(edit) {
+    if (webId) api.webShow(null);
+    addEditing = edit || null;
+    addPreset = null;
+    $("addagent").hidden = false;
+    $("add-err").hidden = true;
+    if (addEditing) showAddForm(null);
+    else renderPresets();
+  }
+
+  function renderPresets() {
+    $("add-title").textContent = "Pridať agenta";
+    $("add-pick").hidden = false;
+    $("add-form").hidden = true;
+    const used = new Set(S.providers.filter((p) => p.custom).map((p) => p.name.toLowerCase()));
+    const grid = $("preset-grid");
+    grid.replaceChildren();
+    for (const x of S.presets) {
+      const how = [x.web && "Web", x.api && "API"].filter(Boolean).join(" · ");
+      const added = used.has(x.name.toLowerCase());
+      grid.append(
+        el("button", { class: "preset", type: "button", disabled: added, title: added ? "Už pridaný" : `Pridať ${x.name}`, onclick: () => showAddForm(x) },
+          presetGlyph(x),
+          el("span", { class: "pt" }, el("b", {}, x.name), el("span", {}, added ? "pridaný" : `${x.vendor} · ${how}`)),
+        ),
+      );
+    }
+    grid.append(
+      el("button", { class: "preset own", type: "button", onclick: () => showAddForm({ key: "", name: "", own: true }) },
+        el("span", { class: "g", html: '<svg class="glyph" viewBox="-100 -100 200 200"><circle r="88" fill="none" stroke="currentColor" stroke-width="10" stroke-dasharray="18 14"/><path d="M0 -42V42M-42 0H42" stroke="currentColor" stroke-width="14" stroke-linecap="round"/></svg>' }),
+        el("span", { class: "pt" }, el("b", {}, "Vlastný"), el("span", {}, "ľubovoľná adresa")),
+      ),
+    );
+  }
+
+  function showAddForm(preset) {
+    addPreset = preset && preset.key ? preset.key : null;
+    $("add-pick").hidden = true;
+    $("add-form").hidden = false;
+    $("add-err").hidden = true;
+    const src = addEditing
+      ? { name: addEditing.name, web: addEditing.webUrl, api: addEditing.apiUrl, model: addEditing.customModel }
+      : preset && preset.key
+        ? S.presets.find((x) => x.key === preset.key) || { name: preset.name }
+        : { name: "", web: "", api: "", model: "" };
+    $("add-title").textContent = addEditing ? `Upraviť – ${addEditing.name}` : preset && preset.key ? `Pridať ${preset.name}` : "Vlastný agent";
+    $("add-name").value = src.name || "";
+    $("add-web").value = src.web || "";
+    $("add-api").value = src.api || "";
+    $("add-model").value = src.model || "";
+    $("add-back").textContent = addEditing ? "Zrušiť" : "Späť";
+    $("add-save").textContent = addEditing ? "Uložiť" : "Pridať";
+    setTimeout(() => $("add-name").focus());
+  }
+
+  function closeAddAgent() {
+    $("addagent").hidden = true;
+    addEditing = null;
+    if (!$("settings").hidden) renderSettings();
+    else afterSheetClosed();
+  }
+
+  $("add-agent").addEventListener("click", () => openAddAgent());
+  $("setup-add").addEventListener("click", () => openAddAgent());
+  $("add-back").addEventListener("click", () => (addEditing ? closeAddAgent() : renderPresets()));
+  $("addagent").querySelector("[data-close]").addEventListener("click", closeAddAgent);
+  $("addagent").addEventListener("mousedown", (e) => {
+    if (e.target === $("addagent")) closeAddAgent();
+  });
+  $("add-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("add-save");
+    btn.disabled = true;
+    try {
+      const data = { name: $("add-name").value, web: $("add-web").value, api: $("add-api").value, model: $("add-model").value };
+      if (addEditing) data.id = addEditing.id;
+      else if (addPreset) data.preset = addPreset;
+      const res = await api.saveCustom(data);
+      const wasEdit = Boolean(addEditing);
+      applyState(res.state);
+      closeAddAgent();
+      const p = providerOf(res.id);
+      toast(wasEdit ? `${p.name} uložený` : p.mode === "api" ? `${p.name} pridaný – vlož API kľúč` : `${p.name} pridaný`);
+    } catch (err) {
+      $("add-err").textContent = String((err && err.message) || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+      $("add-err").hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   // ---------- útrata ----------
 
@@ -1455,7 +1593,8 @@
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      if (!$("about").hidden) closeAbout();
+      if (!$("addagent").hidden) closeAddAgent();
+      else if (!$("about").hidden) closeAbout();
       else if (!$("help").hidden) closeHelp();
       else if (!$("settings").hidden) closeSettings();
       else if (window.DownloadsPanel.isOpen() && $("dlpanel").contains(document.activeElement)) window.DownloadsPanel.close();

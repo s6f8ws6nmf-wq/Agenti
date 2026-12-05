@@ -129,9 +129,51 @@
           <div><b>API</b> – vlastné rozhranie s API kľúčom; všetci agenti cez API odpovedajú naraz vedľa seba.</div>
         </div>
         <div class="setup-grid" id="setup-agents"></div>
+        <button type="button" class="btn add-agent" id="setup-add">+ Pridať ďalšieho agenta</button>
         <div class="setup-foot">
           <div class="setup-summary" id="setup-summary"></div>
           <button type="button" class="btn primary" id="setup-done">Začať</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="addagent" class="sheet-backdrop" hidden>
+      <div class="sheet add-sheet" role="dialog" aria-modal="true" aria-labelledby="add-title">
+        <div class="sheet-head">
+          <h2 id="add-title">Pridať agenta</h2>
+          <div class="spacer"></div>
+          <button type="button" class="icon-btn" data-close title="Zavrieť (Esc)" aria-label="Zavrieť"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg></button>
+        </div>
+        <div class="sheet-body">
+          <div id="add-pick">
+            <p class="lead">Vyber zo známych agentov alebo si pridaj vlastného – stačí webová adresa, API adresa kompatibilná s OpenAI, alebo obe.</p>
+            <div class="preset-grid" id="preset-grid"></div>
+          </div>
+          <form id="add-form" class="add-form" autocomplete="off" novalidate>
+            <div class="field">
+              <label for="add-name">Názov</label>
+              <input class="text" id="add-name" maxlength="40" placeholder="Napr. Môj asistent" />
+            </div>
+            <div class="field">
+              <label for="add-web">Webová adresa <span class="small">(režim Web – stránka v okne)</span></label>
+              <input class="text" id="add-web" placeholder="https://chat.example.com/" spellcheck="false" />
+            </div>
+            <div class="field">
+              <label for="add-api">API adresa kompatibilná s OpenAI <span class="small">(režim API)</span></label>
+              <input class="text" id="add-api" placeholder="https://api.example.com/v1" spellcheck="false" />
+              <div class="small">Adresa, za ktorou nasleduje <code>/chat/completions</code>. Funguje aj Ollama či LM Studio na tomto Macu (http://localhost:11434/v1). API kľúč vložíš po pridaní.</div>
+            </div>
+            <div class="field">
+              <label for="add-model">Model <span class="small">(nepovinné – inak sa vyberie zo zoznamu)</span></label>
+              <input class="text" id="add-model" placeholder="napr. llama3.1" spellcheck="false" />
+            </div>
+            <div class="err" id="add-err" hidden></div>
+            <div class="add-foot">
+              <button type="button" class="btn" id="add-back">Späť</button>
+              <div class="spacer"></div>
+              <button type="submit" class="btn primary" id="add-save">Pridať</button>
+            </div>
+          </form>
         </div>
       </div>
     </div>
@@ -189,6 +231,8 @@
               </div>
             </div>
             <p class="small">Prepnúť môžeš kedykoľvek v Nastavenia → Modely. API kľúč aj prihlásenie na webe ostanú uložené.</p>
+            <h3>Ďalší a vlastní agenti</h3>
+            <p>Nastavenia → Modely → <b>+ Pridať agenta</b>. Vyber zo známych (Perplexity, Le Chat, DeepSeek, Copilot, Meta AI, Qwen, Kimi, OpenRouter, Groq, Ollama) alebo zvoľ <b>Vlastný</b> a zadaj webovú adresu, API adresu kompatibilnú s OpenAI (končí zvyčajne <code>/v1</code>), alebo obe. Lokálne modely (Ollama, LM Studio) fungujú cez <code>http://localhost</code>. Pridaného agenta upravíš alebo odstrániš priamo v jeho karte.</p>
           </section>
           <section data-help="features" hidden>
             <h3>Prílohy (API)</h3>
@@ -282,6 +326,7 @@
             <p class="lead">Každého agenta môžeš používať <b>cez web</b> – jeho stránka priamo v okne, prihlásenie tvojím účtom (predplatné Pro, Plus…), alebo <b>cez API</b> – vlastné rozhranie s API kľúčom uloženým zašifrovane v Kľúčenke macOS.</p>
             <p class="lead rekey" id="rekey" hidden></p>
             <div id="provider-list"></div>
+            <button type="button" class="btn add-agent" id="add-agent">+ Pridať agenta</button>
             <p class="small">Používanie API sa platí podľa spotreby u každého poskytovateľa, oddelene od predplatného Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced.</p>
           </section>
 

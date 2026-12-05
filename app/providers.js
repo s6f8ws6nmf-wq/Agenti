@@ -59,8 +59,50 @@ const PROVIDERS = [
   },
 ];
 
-const byId = Object.fromEntries(PROVIDERS.map((p) => [p.id, p]));
-const baseOf = (id) => TEST_BASE[id] || byId[id].base;
+const BUILTIN = PROVIDERS.slice();
+const BUILTIN_IDS = new Set(BUILTIN.map((p) => p.id));
+
+// Ďalší agenti na pridanie jedným klikom (web a/alebo API kompatibilné s OpenAI).
+const PRESETS = [
+  { key: "perplexity", name: "Perplexity", vendor: "Perplexity AI", web: "https://www.perplexity.ai/", api: "https://api.perplexity.ai", model: "sonar-pro", keyUrl: "https://www.perplexity.ai/account/api", keyHint: "pplx-…", color: "#20808d" },
+  { key: "mistral", name: "Le Chat", vendor: "Mistral AI", web: "https://chat.mistral.ai/chat", api: "https://api.mistral.ai/v1", keyUrl: "https://console.mistral.ai/api-keys", keyHint: "kľúč Mistral", color: "#fa520f" },
+  { key: "deepseek", name: "DeepSeek", vendor: "DeepSeek", web: "https://chat.deepseek.com/", api: "https://api.deepseek.com/v1", keyUrl: "https://platform.deepseek.com/api_keys", keyHint: "sk-…", color: "#4d6bfe" },
+  { key: "copilot", name: "Copilot", vendor: "Microsoft", web: "https://copilot.microsoft.com/", color: "#0f6cbd" },
+  { key: "metaai", name: "Meta AI", vendor: "Meta", web: "https://www.meta.ai/", color: "#0866ff" },
+  { key: "qwen", name: "Qwen", vendor: "Alibaba", web: "https://chat.qwen.ai/", api: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", keyUrl: "https://modelstudio.console.alibabacloud.com/", keyHint: "sk-…", color: "#615ced" },
+  { key: "kimi", name: "Kimi", vendor: "Moonshot AI", web: "https://www.kimi.com/", api: "https://api.moonshot.ai/v1", keyUrl: "https://platform.moonshot.ai/console/api-keys", keyHint: "sk-…", color: "#1f2937" },
+  { key: "openrouter", name: "OpenRouter", vendor: "stovky modelov cez jeden kľúč", api: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys", keyHint: "sk-or-…", color: "#6467f2" },
+  { key: "groq", name: "Groq", vendor: "rýchle otvorené modely", api: "https://api.groq.com/openai/v1", keyUrl: "https://console.groq.com/keys", keyHint: "gsk_…", color: "#f55036" },
+  { key: "ollama", name: "Ollama", vendor: "modely na tomto Macu", api: "http://localhost:11434/v1", keyUrl: "https://ollama.com/download", keyHint: "ľubovoľný text, napr. ollama", color: "#6b7280" },
+];
+
+// Vlastní agenti: { id, name, vendor, web, api, model, keyUrl, keyHint, color }
+// Rozhovor cez API ide cez Chat Completions (kompatibilné s OpenAI).
+const byId = {};
+function setCustom(list) {
+  PROVIDERS.length = 0;
+  PROVIDERS.push(...BUILTIN);
+  for (const c of list || []) {
+    PROVIDERS.push({
+      id: c.id,
+      name: c.name,
+      vendor: c.vendor || "Vlastný agent",
+      custom: true,
+      web: c.web || "",
+      base: c.api || "",
+      color: c.color || "",
+      keyUrl: c.keyUrl || "",
+      keyHint: c.keyHint || "API kľúč",
+      defaultModel: c.model || "",
+      fallbackModels: c.model ? [c.model] : [],
+    });
+  }
+  for (const k of Object.keys(byId)) delete byId[k];
+  for (const p of PROVIDERS) byId[p.id] = p;
+}
+setCustom([]);
+const isCustom = (id) => Boolean(byId[id] && byId[id].custom);
+const baseOf = (id) => String(TEST_BASE[id] || byId[id].base).replace(/\/+$/, "");
 
 // Modely Claude, ktoré podporujú serverovú zálohu pri odmietnutí
 // (beta „server-side-fallback-2026-07-01“ s fallbacks: "default").
@@ -349,9 +391,11 @@ async function listOpenAI(providerId, key) {
   } catch {
     throw new ProviderError(friendlyError(providerId, 0), 0);
   }
+  if (isCustom(providerId) && [404, 405].includes(res.status)) return []; // služba bez zoznamu modelov
   if (!res.ok) throw await httpError(providerId, res);
   const j = await res.json();
-  const ids = (j.data || []).map((m) => m.id);
+  const ids = (j.data || j.models || []).map((m) => m.id || m.name).filter(Boolean);
+  if (isCustom(providerId)) return ids;
   if (providerId === "grok") return ids.filter((id) => /^grok/i.test(id) && !/(image|imagine|video)/i.test(id));
   return ids.filter((id) => /^(gpt-|o\d|chatgpt)/i.test(id) && !OPENAI_EXCLUDE.test(id));
 }
@@ -470,7 +514,7 @@ function pickDefault(providerId, ids) {
 
 async function stream(providerId, options, onText) {
   if (providerId === "claude") return streamClaude(options, onText);
-  if (providerId === "chatgpt" || providerId === "grok") return streamOpenAI(providerId, options, onText);
+  if (providerId === "chatgpt" || providerId === "grok" || isCustom(providerId)) return streamOpenAI(providerId, options, onText);
   if (providerId === "gemini") return streamGemini(options, onText);
   throw new Error(`Neznámy poskytovateľ ${providerId}`);
 }
@@ -483,4 +527,4 @@ async function listModels(providerId, key) {
   return Array.from(new Set(ids)).sort();
 }
 
-module.exports = { PROVIDERS, byId, stream, listModels, pickDefault, normalize, ProviderError, friendlyError };
+module.exports = { PROVIDERS, PRESETS, BUILTIN_IDS, setCustom, isCustom, byId, stream, listModels, pickDefault, normalize, ProviderError, friendlyError };
