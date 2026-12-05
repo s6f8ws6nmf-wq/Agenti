@@ -1,20 +1,20 @@
 {
-  "version": "2.10.0",
+  "version": "2.10.1",
   "date": "2026-12-05",
   "notes": [
-    "Posledné rozhovory z webových verzií všetkých agentov a úlohy Claude Code v bočnom paneli; Claude Chat/Code sa prepína priamo v paneli."
+    "Vlastné ikony pre všetkých agentov (Groq, Perplexity, DeepSeek, Hugging Face, NolanAI…); vlastný agent na známej službe dostane jej ikonu."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.10.0/app.asar",
-      "sha256": "04182188bfb5e364eeb06a92b524b49cf17c4dd5697958713c68416a533774b3",
-      "size": 4176575
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.10.1/app.asar",
+      "sha256": "7d03e8b28912147d35a17a5e8080f0c3537993ae79b518393ad9fffdba5128be",
+      "size": 4183155
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.10.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.10.1/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }

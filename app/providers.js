@@ -108,6 +108,7 @@ function setCustom(list) {
       keyUrl: c.keyUrl || "",
       keyHint: c.keyHint || "API kľúč",
       help: c.help || "",
+      preset: c.preset || "",
       defaultModel: c.model || "",
       fallbackModels: c.model ? [c.model] : [],
     });

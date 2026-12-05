@@ -165,7 +165,17 @@ function sanitizeCustom(list) {
       continue;
     }
     if (!name || (!webUrl && !apiUrl)) continue;
-    const preset = providers.PRESETS.find((x) => x.key === c.preset);
+    // predvoľba podľa kľúča, alebo podľa adresy (vlastný agent na známej službe dostane jej ikonu)
+    const host = (u) => {
+      try {
+        return new URL(u).hostname.replace(/^www\./, "");
+      } catch {
+        return "";
+      }
+    };
+    const preset =
+      providers.PRESETS.find((x) => x.key === c.preset) ||
+      providers.PRESETS.find((x) => (webUrl && x.web && host(x.web) === host(webUrl)) || (apiUrl && x.api && !/localhost/.test(x.api) && host(x.api) === host(apiUrl)));
     seen.add(c.id);
     out.push({
       id: c.id,
@@ -325,6 +335,7 @@ function publicState() {
       apiUrl: p.custom ? p.base : "",
       customModel: p.custom ? p.defaultModel : "",
       apiOnly: Boolean(p.apiOnly),
+      preset: p.preset || "",
       help: p.help || "",
       keyUrl: p.keyUrl,
       keyHint: p.keyHint,

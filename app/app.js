@@ -128,7 +128,7 @@
   function applyState(s) {
     S = s;
     window.AgentCustom = {};
-    for (const p of s.providers) if (p.custom) window.AgentCustom[p.id] = { name: p.name, color: p.color };
+    for (const p of s.providers) if (p.custom) window.AgentCustom[p.id] = { name: p.name, color: p.color, preset: p.preset };
     if (webId) {
       const p = providerOf(webId);
       if (!p || !p.visible || p.mode !== "web") showChat();
@@ -1465,7 +1465,7 @@
   let addPreset = null;
 
   function presetGlyph(x) {
-    window.AgentCustom[`preset-${x.key}`] = { name: x.name, color: x.color };
+    window.AgentCustom[`preset-${x.key}`] = { name: x.name, color: x.color, preset: x.key };
     return glyph(`preset-${x.key}`);
   }
 
