@@ -1,34 +1,56 @@
-# Agenti 2.0
+# Agenti a Agenti 2.0
 
 <img src="assets/icon/icon-1024.png" width="128" align="right" alt="Ikona Agenti">
 
-**Claude, ChatGPT, Grok a Gemini v jednom rýchlom okne – priamo cez ich API.**
-Žiadne webové stránky, žiadne prihlasovanie cez prehliadač, žiadne čakanie na načítanie.
-macOS Big Sur (11) a novšie, Intel aj Apple Silicon. Postavené na Electrone 37.
+Dve samostatné aplikácie pre macOS Big Sur (11) a novšie, Intel aj Apple Silicon (Electron 37).
+Obe majú rovnakú ikonu a **môžu byť nainštalované naraz** – každá má vlastné údaje a aktualizácie.
 
-## Stiahnutie
-
-- **[Agenti 2.0.0 pre Apple Silicon (M1–M4)](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-2.0.0-AppleSilicon.zip)**
-- **[Agenti 2.0.0 pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-2.0.0-Intel.zip)**
+| | **Agenti** | **Agenti 2.0** |
+|---|---|---|
+| Čo to je | webové stránky Claude, Grok, ChatGPT a Gemini v jednom okne | vlastné rozhranie, modely priamo cez API |
+| Prihlásenie | tvoj bežný účet (predplatné Pro / Plus …) | API kľúče, platí sa podľa spotreby |
+| Apple Silicon | [Agenti pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-AppleSilicon.zip) | [Agenti 2.0 pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.2.0-AppleSilicon.zip) |
+| Intel | [Agenti pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-Intel.zip) | [Agenti 2.0 pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.2.0-Intel.zip) |
 
 Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
 1. Rozbaľ ZIP dvojklikom.
 2. Pretiahni appku do priečinka **Aplikácie** (inak sa nebude vedieť sama aktualizovať).
 3. Prvýkrát: pravý klik → Otvoriť → Otvoriť.
-4. Ak macOS hlási, že je aplikácia poškodená:
+4. Ak macOS hlási, že je aplikácia poškodená (názov podľa appky):
 
    ```bash
    xattr -cr "/Applications/Agenti (Apple Silicon).app"
    ```
 
-Ak už máš Agenti 1.1 alebo novší, najnovšia verzia príde sama ako automatická aktualizácia
-(aj stiahnutá 2.0.0 sa po spustení sama aktualizuje).
+   ```bash
+   xattr -cr "/Applications/Agenti 2.0 (Apple Silicon).app"
+   ```
 
-## Ako začať
+**Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.0**
+(nová ikona, prihlásenie do Gemini, Nastavenia s krížikom).
+
+**Mal si nainštalovanú Agenti 2.0.x alebo 2.1.x pod názvom „Agenti“?** Tá sa už neaktualizuje.
+Vymaž ju a stiahni si obe aplikácie zhora. Agenti 2.0 pri prvom spustení prevezme rozhovory
+a prehľad útraty; API kľúče treba z bezpečnostných dôvodov vložiť znova.
+
+## Agenti 1.5.0
+
+Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepínanie v menu **Agenti** (⌘1–⌘4).
+
+- **Gemini – prihlásenie do Google funguje.** Na stránkach Google sa Agenti predstaví svojou skutočnou
+  identitou (Electron, vrátane pravých Client Hints). Google odmieta prehliadače, ktoré predstierajú
+  iný prehliadač (Chrome, Firefox), skutočnú identitu Electronu akceptuje.
+  Ostatné stránky (Claude, ChatGPT, Grok) ostávajú ako v 1.1.0.
+- **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
+- Nová ikona (rovnaká ako Agenti 2.0).
+
+## Agenti 2.0 (2.2.0)
+
+### Ako začať
 
 Pri prvom spustení sa otvoria **Nastavenia → Modely**. Ku každému modelu, ktorý chceš používať,
-vlož API kľúč. Agenti ho overí a uloží zašifrovaný v Kľúčenke macOS:
+vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke macOS:
 
 | Model | Kde získať API kľúč |
 |---|---|
@@ -40,7 +62,12 @@ vlož API kľúč. Agenti ho overí a uloží zašifrovaný v Kľúčenke macOS:
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
 
-## Novinky v 2.1.0
+### Novinky v 2.2.0
+
+- Agenti 2.0 je samostatná aplikácia s vlastným názvom, údajmi a aktualizáciami
+  (`update/agenti2/`), pôvodná Agenti ostáva vedľa nej.
+
+### Novinky v 2.1.0
 
 - **Prehľad útraty** – v bočnom paneli vidíš útratu za tento mesiac, kliknutím sa otvorí
   **Nastavenia → Útrata**: celková suma, graf po dňoch, rozpis podľa modelov (tokeny aj cena)
@@ -52,7 +79,7 @@ vlož API kľúč. Agenti ho overí a uloží zašifrovaný v Kľúčenke macOS:
 - Ceny Claude sú zabudované. Pri ChatGPT, Grok a Gemini sa zobrazujú tokeny; cenu modelu
   si doplníš jedným klikom (**Zadať cenu**, s odkazom na cenník) a prehľad sa prepočíta aj spätne.
 
-## Novinky v 2.0.0
+### Novinky v 2.0.0
 
 Úplne nová aplikácia s vlastným rozhraním – namiesto webových stránok sa rozpráva priamo s modelmi.
 
@@ -71,7 +98,7 @@ vlož API kľúč. Agenti ho overí a uloží zašifrovaný v Kľúčenke macOS:
 - Bez tlačidla Sťahovanie a bez prehliadača – rozhovory aj kľúče zostávajú len na tvojom Macu.
 
 <details>
-<summary>Staršie verzie (1.x – webové stránky agentov)</summary>
+<summary>Staršie verzie Agenti 1.x</summary>
 
 ### Novinky v 1.4.2
 
@@ -141,37 +168,33 @@ vlož API kľúč. Agenti ho overí a uloží zašifrovaný v Kľúčenke macOS:
 
 ## Štruktúra
 
-| Súbor | Čo robí |
+| Cesta | Čo obsahuje |
 | --- | --- |
-| `app/main.js` | hlavný proces – okno, menu, nastavenia, sťahovanie |
-| `app/security.js` | zabezpečenie prehliadača, povolenia, identita pre prihlásenie Google |
-| `app/site-preload.js` | úprava stránky prihlásenia Google |
-| `app/updater.js` | automatické aktualizácie |
-| `app/toolbar.html` | sklenený panel nástrojov (navigácia, prepínač agentov, tlačidlá panela) |
-| `app/panel.html` | bočný panel so záložkami Sťahovanie a Nastavenia |
-| `app/ui.css`, `app/glyphs.js` | spoločný dizajn (farby, sklo, tmavý režim) a symboly agentov |
-| `assets/icon/` | ikona (`icon.html` je zdroj, `AppIcon.icns` hotová ikona) |
-| `scripts/release.js` | vydanie novej verzie |
-| `update/latest.json` | manifest, podľa ktorého sa aplikácie aktualizujú |
-| `download/` | DMG na stiahnutie (Git LFS) |
-| `.github/workflows/dmg.yml` | z nahraných ZIPov vytvorí DMG na macOS serveri |
+| `classic/app/` | Agenti (webové stránky) – `main.js`, `security.js` (identita pre Google), `settings.html`, `updater.js` |
+| `app/` | Agenti 2.0 – `main.js`, `providers.js` (API), `usage.js` (útrata), `index.html`, `app.js`, `updater.js` |
+| `extras/classic/`, `extras/agenti2/` | súbory pribalené do ZIPu (návod, spúšťač) |
+| `assets/icon/` | spoločná ikona (`AppIcon.icns`) |
+| `scripts/release.js` | vydanie novej verzie jednej z aplikácií |
+| `update/latest.json` | aktualizácie Agenti |
+| `update/agenti2/latest.json` | aktualizácie Agenti 2.0 |
+| `download/` | ZIPy na stiahnutie (Git LFS) |
 
 ## Vydanie novej verzie
 
-1. Uprav súbory v `app/` a zvýš `version` v `app/package.json`.
-2. Rozbaľ ZIP poslednej verzie (priečinok `Agenti` s oboma `.app`) a spusti:
+1. Uprav súbory v `classic/app/` alebo `app/` a zvýš `version` v jej `package.json`.
+2. Len automatická aktualizácia (šetrí úložisko Git LFS):
 
    ```bash
-   node scripts/release.js "/cesta/k/Agenti" --notes "Čo je nové"
+   node scripts/release.js classic --patch-only --notes "Čo je nové"
    ```
 
-3. Commit a push. GitHub Actions zo ZIPov vytvorí `download/Agenti-<verzia>.dmg` (pár minút)
-   a nainštalované aplikácie si novú verziu nájdu samy.
+   Nové ZIPy (z priečinka s oboma pôvodnými `.app`, Electron 37.10.3):
 
-**Big Sur:** Agenti beží na Electrone 37 (Chromium 138), čo je posledná verzia, ktorá ešte podporuje
-macOS 11 Big Sur. Electron preto nezvyšuj nad 37, inak by aplikácia na Big Sur prestala fungovať.
+   ```bash
+   node scripts/release.js agenti2 --base "/cesta/k/Agenti" --notes "Čo je nové"
+   ```
 
-Aktualizácia bez sťahovania celej appky funguje, kým sa nemení verzia Electronu.
-Keby sa menila, zvýš v skripte `minElectron` – staršie aplikácie potom ponúknu stiahnutie celého ZIPu.
+3. Commit a push – nainštalované aplikácie si novú verziu nájdu samy.
 
-</details>
+**Big Sur:** obe aplikácie bežia na Electrone 37 (Chromium 138), poslednej verzii s podporou
+macOS 11. Electron nezvyšuj nad 37.

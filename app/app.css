@@ -378,3 +378,4 @@ select:focus, input.text:focus, #system:focus { border-color: color-mix(in srgb,
 .mrow .price-edit input { width: 70px; height: 24px; }
 .who .cost { margin-left: auto; font-weight: 400; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .msg.assistant .who .cost { margin-left: 4px; }
+.lead.rekey { padding: 9px 12px; border-radius: 9px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); }

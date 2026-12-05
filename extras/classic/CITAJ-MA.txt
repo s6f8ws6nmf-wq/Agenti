@@ -1,0 +1,24 @@
+Agenti
+Jedno okno pre Claude, Grok, ChatGPT a Gemini – ich webové stránky, prihlásenie tvojím účtom.
+macOS Big Sur (11) a novšie, Intel aj Apple Silicon.
+
+1. Dvojklik na „Otvor Agenti.command“.
+2. Appku pretiahni do Aplikácií (inak sa nebude vedieť sama aktualizovať).
+3. Prvýkrát: pravý klik → Otvoriť → Otvoriť.
+4. Ak macOS povie, že je aplikácia poškodená:
+   xattr -cr "/Applications/Agenti (Apple Silicon).app"
+   alebo
+   xattr -cr "/Applications/Agenti (Intel).app"
+
+Agenta prepneš v menu Agenti (⌘1–⌘4). Poradie zmeníš v Agenti → Nastavenia (⌘,);
+okno Nastavení zavrieš krížikom, Esc alebo ⌘W.
+Súbory z chatu sa ukladajú do priečinka Stiahnuté súbory, priebeh ukáže okno Sťahovanie (⌥⌘L).
+
+Gemini: prihlásenie do účtu Google funguje priamo v aplikácii.
+Odhlásenie zo všetkých účtov: menu Agenti → Vymazať údaje prehliadača…
+
+Aktualizácie: Agenti si sám overuje novú verziu (pri štarte a každých 6 hodín)
+a nainštaluje ju jedným klikom. Ručne: menu Agenti → Skontrolovať aktualizácie…
+
+Chceš modely bez webových stránok, s porovnaním odpovedí? Stiahni si aj Agenti 2.0 –
+obe aplikácie môžu byť nainštalované naraz.

@@ -1,0 +1,27 @@
+{
+  "version": "2.2.0",
+  "date": "2026-12-05",
+  "notes": [
+    "Agenti 2.0 je teraz samostatná aplikácia – pôvodná Agenti (webové stránky) ostáva vedľa nej",
+    "Rozhovory a prehľad útraty sa preniesli automaticky; API kľúče treba vložiť znova"
+  ],
+  "minElectron": "37.0.0",
+  "files": [
+    {
+      "name": "app.asar",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.2.0/app.asar",
+      "sha256": "cbc0cc3e1521728d7a7f55796ad01d7555960cb27ffbb9d7ef20fe85afbc27d5",
+      "size": 4129501
+    },
+    {
+      "name": "electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.2.0/electron.icns",
+      "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
+      "size": 1010266
+    }
+  ],
+  "full": {
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.2.0-AppleSilicon.zip",
+    "x64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.2.0-Intel.zip"
+  }
+}

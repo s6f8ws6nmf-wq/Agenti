@@ -18,6 +18,39 @@ const MODEL_CACHE_MS = 24 * 60 * 60 * 1000;
 
 if (process.env.AGENTI_USERDATA) app.setPath("userData", process.env.AGENTI_USERDATA);
 
+// Agenti 2.0 má vlastný priečinok s údajmi („Agenti 2.0“), oddelený od pôvodnej
+// aplikácie Agenti. Rozhovory, prehľad útraty a nastavenia z verzií 2.0–2.1
+// (ktoré bežali pod menom „Agenti“) sa pri prvom spustení skopírujú.
+// API kľúče nie: sú zašifrované kľúčom Kľúčenky pôvodnej aplikácie.
+function migrateFromAgenti() {
+  if (process.env.AGENTI_USERDATA) return;
+  const target = app.getPath("userData");
+  const source = path.join(app.getPath("appData"), "Agenti");
+  try {
+    if (fs.existsSync(path.join(target, "settings.json")) || !fs.existsSync(source)) return;
+    const hasV2 = fs.existsSync(path.join(source, "conversations")) || fs.existsSync(path.join(source, "usage.json"));
+    if (!hasV2) return;
+    fs.mkdirSync(target, { recursive: true });
+    if (fs.existsSync(path.join(source, "conversations"))) {
+      fs.cpSync(path.join(source, "conversations"), path.join(target, "conversations"), { recursive: true });
+    }
+    if (fs.existsSync(path.join(source, "usage.json"))) fs.copyFileSync(path.join(source, "usage.json"), path.join(target, "usage.json"));
+    try {
+      const old = JSON.parse(fs.readFileSync(path.join(source, "settings.json"), "utf8"));
+      const keep = {};
+      for (const k of ["appearance", "fontSize", "sendKey", "system", "effort", "provider", "models", "enabled", "modelCache", "sidebar", "budget", "prices"]) {
+        if (old[k] !== undefined) keep[k] = old[k];
+      }
+      keep.migratedKeys = Object.keys(old.keys || {});
+      fs.writeFileSync(path.join(target, "settings.json"), JSON.stringify(keep, null, 2), { mode: 0o600 });
+    } catch {
+      /* nastavenia neboli */
+    }
+  } catch (err) {
+    console.error("Presun údajov z Agenti sa nepodaril:", err);
+  }
+}
+
 let mainWindow = null;
 
 // ---------- nastavenia ----------
@@ -132,6 +165,7 @@ function publicState() {
     budget: settings.budget,
     monthCost: usage.monthTotal(settings.prices),
     encryption: safeStorage.isEncryptionAvailable(),
+    rekey: (settings.migratedKeys || []).filter((id) => PROVIDER_IDS.includes(id) && !hasKey(id)),
     providers: providers.PROVIDERS.map((p) => ({
       id: p.id,
       name: p.name,
@@ -704,20 +738,20 @@ function buildMenu() {
     ...(IS_MAC
       ? [
           {
-            label: "Agenti",
+            label: "Agenti 2.0",
             submenu: [
-              { role: "about", label: "O aplikácii Agenti" },
+              { role: "about", label: "O aplikácii Agenti 2.0" },
               { label: "Skontrolovať aktualizácie…", click: () => updater.check(true) },
               { type: "separator" },
               { label: "Nastavenia…", accelerator: "Cmd+,", click: () => command("settings") },
               { type: "separator" },
               { role: "services", label: "Služby" },
               { type: "separator" },
-              { role: "hide", label: "Skryť Agenti" },
+              { role: "hide", label: "Skryť Agenti 2.0" },
               { role: "hideOthers", label: "Skryť ostatné" },
               { role: "unhide", label: "Zobraziť všetko" },
               { type: "separator" },
-              { role: "quit", label: "Ukončiť Agenti" },
+              { role: "quit", label: "Ukončiť Agenti 2.0" },
             ],
           },
         ]
@@ -773,7 +807,7 @@ function createWindow() {
     height: 820,
     minWidth: 640,
     minHeight: 480,
-    title: "Agenti",
+    title: "Agenti 2.0",
     show: false,
     ...(IS_MAC
       ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 18 }, vibrancy: "sidebar", visualEffectState: "followWindow", backgroundColor: "#00000000" }
@@ -822,6 +856,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    migrateFromAgenti();
     loadSettings();
     usage.init(app.getPath("userData"));
     loadIndex();
@@ -830,7 +865,7 @@ if (!app.requestSingleInstanceLock()) {
     buildMenu();
     createWindow();
     app.setAboutPanelOptions({
-      applicationName: "Agenti",
+      applicationName: "Agenti 2.0",
       applicationVersion: app.getVersion(),
       copyright: "Claude · ChatGPT · Grok · Gemini",
     });

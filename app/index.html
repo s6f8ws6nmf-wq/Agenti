@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'" />
-    <title>Agenti</title>
+    <title>Agenti 2.0</title>
     <link rel="stylesheet" href="app.css" />
   </head>
   <body>
@@ -86,6 +86,7 @@
         <div class="sheet-body">
           <section data-pane="models">
             <p class="lead">Agenti sa s modelmi rozprávajú priamo cez ich API. Ku každému pridaj API kľúč – uloží sa zašifrovaný v Kľúčenke macOS.</p>
+            <p class="lead rekey" id="rekey" hidden></p>
             <div id="provider-list"></div>
             <p class="small">Používanie API sa platí podľa spotreby u každého poskytovateľa, oddelene od predplatného Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced.</p>
           </section>

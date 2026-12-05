@@ -677,6 +677,9 @@
   }
 
   function renderProviders() {
+    const rk = $("rekey");
+    rk.hidden = !(S.rekey && S.rekey.length);
+    if (!rk.hidden) rk.textContent = `Agenti 2.0 má teraz vlastné údaje oddelené od pôvodnej aplikácie Agenti. Rozhovory sa preniesli, API kľúče z bezpečnostných dôvodov nie – vlož znova: ${S.rekey.map(nameOf).join(", ")}.`;
     const list = $("provider-list");
     const focusedId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.keyFor : null;
     list.replaceChildren();

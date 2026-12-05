@@ -2,7 +2,7 @@
 //
 // Aplikácia nie je podpísaná certifikátom Apple, takže vstavaný Squirrel.Mac
 // nefunguje. Preto sa aktualizuje sama: stiahne z GitHubu malý manifest
-// (update/latest.json), potom len zmenené súbory (app.asar, ikonu), overí ich
+// (update/agenti2/latest.json – vlastný kanál Agenti 2.0), potom len zmenené súbory (app.asar, ikonu), overí ich
 // SHA-256, nahradí ich v .app balíku, prepočíta ElectronAsarIntegrity
 // v Info.plist a reštartuje sa. Ak nová verzia potrebuje novší Electron,
 // ponúkne stiahnutie celej aplikácie.
@@ -13,7 +13,7 @@ const path = require("path");
 const crypto = require("crypto");
 
 const REPO = "s6f8ws6nmf-wq/Agenti";
-const MANIFEST_URL = `https://raw.githubusercontent.com/${REPO}/main/update/latest.json`;
+const MANIFEST_URL = `https://raw.githubusercontent.com/${REPO}/main/update/agenti2/latest.json`;
 const RELEASES_PAGE = `https://github.com/${REPO}#stiahnutie`;
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 const FIRST_CHECK_MS = 20 * 1000;

@@ -1,28 +1,30 @@
 {
-  "version": "2.1.0",
+  "version": "1.5.0",
   "date": "2026-12-05",
   "notes": [
-    "Prehľad útraty: suma za mesiac, graf po dňoch, rozpis podľa modelov, cena pri každej odpovedi",
-    "Mesačný limit s upozornením pri 80 % a 100 %",
-    "Claude: história rozhovoru vo vyrovnávacej pamäti – dlhé rozhovory sú výrazne lacnejšie"
+    "Návrat k pôvodnej podobe Agenti 1.1 – webové stránky Claude, Grok, ChatGPT a Gemini",
+    "Gemini: prihlásenie do účtu Google opäť funguje",
+    "Nastavenia sa zatvárajú krížikom, klávesom Esc alebo ⌘W",
+    "Nová ikona",
+    "Vlastné rozhranie cez API je teraz samostatná aplikácia Agenti 2.0"
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/2.1.0/app.asar",
-      "sha256": "b620d10534f64a52090b9fa035e343f43a86fd340fad74bb9f256b8f17d00bbd",
-      "size": 4127020
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.0/app.asar",
+      "sha256": "23b12a050e38f7460eca9b8b1296e16d7b0fa8da1dd1875c20aa7997a9c5d735",
+      "size": 61008
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/2.1.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.0/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }
   ],
   "full": {
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-2.0.0-AppleSilicon.zip",
-    "x64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-2.0.0-Intel.zip"
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-AppleSilicon.zip",
+    "x64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-Intel.zip"
   }
 }

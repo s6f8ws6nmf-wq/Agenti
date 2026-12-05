@@ -2,13 +2,13 @@ Agenti 2.0
 Claude, ChatGPT, Grok a Gemini v jednom rýchlom okne – priamo cez ich API.
 macOS Big Sur (11) a novšie, Intel aj Apple Silicon.
 
-1. Dvojklik na „Otvor Agenti.command“.
+1. Dvojklik na „Otvor Agenti 2.0.command“.
 2. Appku pretiahni do Aplikácií (inak sa nebude vedieť sama aktualizovať).
 3. Prvýkrát: pravý klik → Otvoriť → Otvoriť.
 4. Ak macOS povie, že je aplikácia poškodená:
-   xattr -cr "/Applications/Agenti (Apple Silicon).app"
+   xattr -cr "/Applications/Agenti 2.0 (Apple Silicon).app"
    alebo
-   xattr -cr "/Applications/Agenti (Intel).app"
+   xattr -cr "/Applications/Agenti 2.0 (Intel).app"
 
 Začiatok: v Nastaveniach (⌘,) vlož API kľúče k modelom, ktoré chceš používať:
   Claude  – platform.claude.com → API keys
