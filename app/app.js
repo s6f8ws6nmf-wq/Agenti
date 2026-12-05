@@ -145,7 +145,8 @@
     if (typeof renderHist === "function") renderHist();
     renderSwitcher();
     renderComposerHint();
-    if (!$("settings").hidden) renderSettings();
+    if (sidePage === "settings") renderSettings();
+    if (sidePage === "usage") renderSpend();
     if (!$("setup").hidden && setupDraft) {
       for (const p of s.providers) if (!setupDraft[p.id]) setupDraft[p.id] = { on: p.on, mode: p.mode };
       renderSetup();
@@ -298,7 +299,7 @@
 
   // Kliknutie na rýchly prepínač skryje bočný panel (aj s Nastaveniami).
   async function collapseSide() {
-    if (!$("settings").hidden) return closeSettings(true);
+    if (sidePage) return closePage(true);
     if (S && S.sidebar) applyState(await api.setSettings({ sidebar: false }));
   }
 
@@ -1122,8 +1123,7 @@
     if (webId) api.webShow(null);
     setupDraft = {};
     for (const p of S.providers) setupDraft[p.id] = { on: p.on, mode: p.mode };
-    $("settings").hidden = true;
-    document.body.classList.remove("side-settings");
+    hidePages();
     $("setup").hidden = false;
     renderSetup();
   }
@@ -1234,22 +1234,47 @@
   }
 
   // Nastavenia sú v ľavom bočnom paneli (rozšíri sa) – stránka agenta ostáva viditeľná vedľa.
-  function openSettings(tab) {
-    if (tab) settingsTab = tab;
-    document.body.classList.add("side-settings");
-    $("settings").hidden = false;
-    renderSettings();
-    // zoznamy modelov sa načítajú až teraz (a najviac raz za deň)
-    if (settingsTab === "models" && S) for (const p of S.providers) if (p.hasKey) api.refreshModels(p.id, false);
-  }
+  // ---------- stránky bočného panela: Sťahovanie, Útrata, Nastavenia ----------
+  // Každá sa otvorí cez celý bočný panel; tlačidlá dole ostávajú, takže sa dá prepínať medzi nimi.
 
+  let sidePage = null;
+  function hidePages() {
+    sidePage = null;
+    for (const sec of document.querySelectorAll("section.side-page")) sec.hidden = true;
+    document.body.classList.remove("side-page-open");
+    delete document.body.dataset.page;
+    for (const b of document.querySelectorAll(".side-btn[data-page]")) b.setAttribute("aria-pressed", "false");
+  }
+  function openPage(name) {
+    hidePages();
+    sidePage = name;
+    document.querySelector(`section.side-page[data-page="${name}"]`).hidden = false;
+    document.body.classList.add("side-page-open");
+    document.body.dataset.page = name;
+    for (const b of document.querySelectorAll(".side-btn[data-page]")) b.setAttribute("aria-pressed", String(b.dataset.page === name));
+    if (name === "settings") {
+      renderSettings();
+      // zoznamy modelov sa načítajú až teraz (a najviac raz za deň)
+      if (settingsTab === "models" && S) for (const p of S.providers) if (p.hasKey) api.refreshModels(p.id, false);
+    } else if (name === "usage") renderSpend();
+    if (window.DownloadsPanel) window.DownloadsPanel.refresh();
+  }
   // hidePanel: zavrie aj celý bočný panel (× a prepínač panela), inak sa vráti zoznam rozhovorov
-  async function closeSettings(hidePanel) {
-    $("settings").hidden = true;
-    document.body.classList.remove("side-settings");
+  async function closePage(hidePanel) {
+    hidePages();
+    if (window.DownloadsPanel) window.DownloadsPanel.refresh();
     if (hidePanel === true && S && S.sidebar) applyState(await api.setSettings({ sidebar: false }));
     if (!sheetOpen() && !webId) input.focus();
   }
+  const togglePage = (name) => (sidePage === name ? closePage() : openPage(name));
+  window.SidePage = { open: openPage, close: closePage, toggle: togglePage, current: () => sidePage };
+
+  function openSettings(tab) {
+    if (tab === "spend") return openPage("usage");
+    if (tab) settingsTab = tab;
+    openPage("settings");
+  }
+  const closeSettings = closePage;
 
   function selectSeg(container, value) {
     for (const b of container.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.v === String(value)));
@@ -1544,7 +1569,7 @@
   function closeAddAgent() {
     $("addagent").hidden = true;
     addEditing = null;
-    if (!$("settings").hidden) renderSettings();
+    if (sidePage === "settings") renderSettings();
     afterSheetClosed();
   }
 
@@ -1711,7 +1736,6 @@
   $("sp-clear").addEventListener("click", async () => {
     if (await api.clearUsage()) renderSpend();
   });
-  $("spend").addEventListener("click", () => openSettings("spend"));
   api.onUsageAlert(({ level, total, budget }) => {
     toast(
       level >= 100
@@ -1727,8 +1751,8 @@
     settingsTab = b.dataset.tab;
     renderSettings();
   });
-  $("open-settings").addEventListener("click", () => openSettings());
-  $("close-settings").addEventListener("click", () => closeSettings(true));
+  for (const b of document.querySelectorAll(".side-btn[data-page]")) b.addEventListener("click", () => togglePage(b.dataset.page));
+  for (const b of document.querySelectorAll(".page-close")) b.addEventListener("click", () => closePage(true));
 
 
   const segHandler = (id, key, map = (v) => v) =>
@@ -2059,15 +2083,14 @@
 
   // ---------- skratky a príkazy ----------
 
-  // Sťahovanie sa zobrazuje v ľavom paneli: pri otvorení ho ukážeme a zavrieme Nastavenia.
-  document.addEventListener("dlpanel:open", () => {
-    if (!$("settings").hidden) closeSettings();
-    if (S && !S.sidebar) api.setSettings({ sidebar: true }).then(applyState);
+  // Začalo sa sťahovať – krátke upozornenie; priebeh ukazuje tlačidlo Sťahovanie dole v paneli.
+  document.addEventListener("downloads:started", () => {
+    if (sidePage !== "downloads") toast(S && S.sidebar ? "Sťahuje sa – priebeh vidíš dole v bočnom paneli" : "Sťahuje sa – priebeh nájdeš v bočnom paneli (⌥⌘L)");
   });
 
   async function toggleSidebar() {
-    // otvorené Nastavenia = otvorený panel → prepínač ho zavrie celý
-    if (!$("settings").hidden) return closeSettings(true);
+    // otvorená stránka (Nastavenia, Sťahovanie, Útrata) = otvorený panel → prepínač ho zavrie celý
+    if (sidePage) return closePage(true);
     applyState(await api.setSettings({ sidebar: !S.sidebar }));
   }
 
@@ -2077,10 +2100,10 @@
     else if (name === "trouble") openHelp("trouble");
     else if (name === "about") openAbout();
     else if (name === "new") newConv(true);
-    else if (name === "downloads:toggle") window.DownloadsPanel.toggle();
-    else if (name === "downloads:open") window.DownloadsPanel.open();
+    else if (name === "downloads:toggle") togglePage("downloads");
+    else if (name === "downloads:open") openPage("downloads");
     else if (name.startsWith("web:")) webId && api.webNav({ id: webId, action: name.slice(4) });
-    else if (name === "settings") ($("settings").hidden ? openSettings() : closeSettings());
+    else if (name === "settings") (sidePage === "settings" ? closePage() : openSettings());
     else if (name === "view:api") selectApi();
     else if (name === "stop") current && api.stop(current.id);
     else if (name === "toggle-sidebar") toggleSidebar();
@@ -2105,8 +2128,7 @@
       if (!$("addagent").hidden) closeAddAgent();
       else if (!$("about").hidden) closeAbout();
       else if (!$("help").hidden) closeHelp();
-      else if (!$("settings").hidden) closeSettings();
-      else if (window.DownloadsPanel.isOpen() && $("dlpanel").contains(document.activeElement)) window.DownloadsPanel.close();
+      else if (sidePage) closePage();
       else if (isRunning && current) api.stop(current.id);
     }
   });

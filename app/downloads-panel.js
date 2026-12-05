@@ -1,18 +1,13 @@
-// Sťahovanie v ľavom bočnom paneli (nad Nastaveniami). Zoznam sa rozbalí sám, keď sa
-// začne sťahovať súbor zo stránky agenta; po dokončení sa o 10 s zbalí, ak si naň
-// medzitým neklikol. Ručne: tlačidlo Sťahovanie dole v paneli, ⌥⌘L alebo Esc.
+// Sťahovanie – stránka cez celý bočný panel (ako Nastavenia). Tlačidlo Sťahovanie dole
+// v paneli ukazuje počet práve sťahovaných súborov a tenký pásik priebehu. ⌥⌘L, Esc.
 (() => {
   const api = window.agenti;
   const $ = (id) => document.getElementById(id);
-  const panel = $("dlpanel");
   const list = $("dl-list");
   const empty = $("dl-empty");
   const rows = new Map();
   let items = [];
   let summary = { count: 0, active: 0, progress: 0 };
-  let autoOpened = false;
-  let touched = false;
-  let hideTimer = null;
   const ACTIVE = ["progressing", "paused", "stalled"];
 
   // ---------- formát ----------
@@ -148,53 +143,26 @@
     $("dl-clear").disabled = !items.some((d) => !ACTIVE.includes(d.state));
   }
 
-  // tlačidlo hore v okne (krúžok priebehu)
+  // tlačidlo Sťahovanie dole v bočnom paneli: počet práve sťahovaných súborov a tenký pásik priebehu
   function renderButton() {
     const b = $("open-downloads");
-    b.classList.toggle("active", summary.active > 0);
-    const count = $("dl-count");
-    count.hidden = !summary.active;
-    count.textContent = summary.progress > 0 ? `${Math.round(summary.progress * 100)} %` : String(summary.active);
-    b.classList.toggle("indeterminate", summary.progress < 0);
-    b.setAttribute("aria-pressed", String(isOpen()));
-    b.querySelector(".dl-progress").setAttribute("stroke-dasharray", `${Math.round(Math.max(0, summary.progress) * 100)} 100`);
     const n = summary.active;
-    b.title = n ? `Sťahovanie – ${n} ${n === 1 ? "súbor" : n < 5 ? "súbory" : "súborov"} (⌥⌘L)` : "Sťahovanie (⌥⌘L)";
+    const count = $("dl-count");
+    count.hidden = !n;
+    count.textContent = String(n);
+    const meter = $("dl-meter");
+    meter.hidden = !n;
+    meter.classList.toggle("indeterminate", n > 0 && !(summary.progress > 0));
+    meter.firstElementChild.style.width = summary.progress > 0 ? `${Math.round(summary.progress * 100)}%` : "";
+    b.setAttribute("aria-pressed", String(isOpen()));
+    const files = n === 1 ? "súbor" : n < 5 ? "súbory" : "súborov";
+    b.title = n ? `Sťahuje sa ${n} ${files}${summary.progress > 0 ? ` · ${Math.round(summary.progress * 100)} %` : ""} (⌥⌘L)` : "Sťahovanie (⌥⌘L)";
+    const sub = $("dl-sub");
+    if (sub) sub.textContent = n ? `Sťahuje sa ${n} ${files}${summary.progress > 0 ? ` · ${Math.round(summary.progress * 100)} %` : ""}` : "Súbory zo stránok agentov sa ukladajú do priečinka Stiahnuté súbory.";
   }
 
-  // ---------- otvorenie / skrytie ----------
-
-  const isOpen = () => !document.body.classList.contains("no-dlpanel");
-
-  function setOpen(open, auto = false) {
-    clearTimeout(hideTimer);
-    if (open && !isOpen()) {
-      autoOpened = auto;
-      touched = false;
-    }
-    if (!open) autoOpened = false;
-    // panel je v ľavom bočnom paneli – musí byť viditeľný (a nie v režime Nastavení)
-    if (open) document.dispatchEvent(new CustomEvent("dlpanel:open"));
-    document.body.classList.toggle("no-dlpanel", !open);
-    panel.setAttribute("aria-hidden", String(!open));
-    renderButton();
-    scheduleHide();
-  }
-
-  // Panel, ktorý sa otvoril sám a nikto naň neklikol, sa po dokončení skryje.
-  function scheduleHide() {
-    clearTimeout(hideTimer);
-    if (!isOpen() || !autoOpened || touched) return;
-    if (items.some((d) => ACTIVE.includes(d.state) || (d.state === "interrupted" && !d.seen))) return;
-    hideTimer = setTimeout(() => {
-      if (autoOpened && !touched) setOpen(false);
-    }, 10000);
-  }
-
-  panel.addEventListener("pointerdown", () => {
-    touched = true;
-    clearTimeout(hideTimer);
-  });
+  const isOpen = () => document.body.dataset.page === "downloads";
+  const page = () => window.SidePage;
 
   function apply(data) {
     if (!data) return;
@@ -202,24 +170,19 @@
     summary = data.summary || summary;
     renderList();
     renderButton();
-    scheduleHide();
   }
 
   api.onDownloads(apply);
-  api.onDownloadStarted(() => {
-    if (!isOpen()) setOpen(true, true);
-  });
-  $("open-downloads").addEventListener("click", () => setOpen(!isOpen()));
-  $("dl-close").addEventListener("click", () => setOpen(false));
+  api.onDownloadStarted(() => document.dispatchEvent(new CustomEvent("downloads:started")));
   $("dl-clear").addEventListener("click", () => api.downloadAction(0, "clear"));
   $("dl-folder").addEventListener("click", () => api.downloadAction(0, "folder"));
   api.getDownloads().then(apply);
 
   window.DownloadsPanel = {
     isOpen,
-    open: () => setOpen(true),
-    close: () => setOpen(false),
-    toggle: () => setOpen(!isOpen()),
+    open: () => page() && page().open("downloads"),
+    close: () => page() && page().close(),
+    toggle: () => page() && page().toggle("downloads"),
     refresh: renderButton,
   };
 })();

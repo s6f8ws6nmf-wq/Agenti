@@ -29,7 +29,7 @@ Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
 **Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.4**
 (nová farebná ikona, prihlásenie do Gemini, Nastavenia s krížikom).
-**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.12.2**.
+**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.13.0**.
 
 **Mal si nainštalovanú Agenti 2.0.x alebo 2.1.x pod názvom „Agenti“?** Tá sa už neaktualizuje.
 Vymaž ju a stiahni si obe aplikácie zhora. Agenti 2.0 pri prvom spustení prevezme rozhovory
@@ -46,7 +46,7 @@ Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepín
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
 - **Nová farebná ikona** – tím troch AI agentov (rovnaká ako Agenti 2.0, od 1.5.2, vycentrovaná v 1.5.4).
 
-## Agenti 2.0 (2.12.2)
+## Agenti 2.0 (2.13.0)
 
 ### Ako začať
 
@@ -62,6 +62,12 @@ vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke ma
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+### Novinky v 2.13.0
+
+- **Sťahovanie** dole v bočnom paneli ukazuje, koľko súborov sa práve sťahuje (pri 0 nič), a pod ním tenký pásik priebehu.
+- **Sťahovanie, Útrata a Nastavenia** sa otvárajú rovnako – cez celý bočný panel, s rovnakou hlavičkou a krížikom. Tlačidlá dole ostávajú, takže medzi nimi prepneš jedným klikom; Esc vráti rozhovory.
+- Útrata je samostatná stránka (už nie karta v Nastaveniach).
 
 ### Novinky v 2.12.2
 

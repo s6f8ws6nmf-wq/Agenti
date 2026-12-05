@@ -6,7 +6,7 @@
     <title>Agenti 2.0</title>
     <link rel="stylesheet" href="app.css" />
   </head>
-  <body class="no-dlpanel">
+  <body>
     <div id="app">
       <aside id="sidebar">
         <div class="side-top drag">
@@ -41,37 +41,69 @@
           </div>
           <ul id="hist-list"></ul>
         </section>
-        <section id="dlpanel" aria-label="Sťahovanie" aria-hidden="true">
-          <div class="dl-head">
-            <h2>Sťahovanie</h2>
+        <section id="dlpanel" class="side-page" data-page="downloads" hidden aria-labelledby="dl-title">
+          <div class="sheet-head">
+            <h2 id="dl-title">Sťahovanie</h2>
             <div class="spacer"></div>
             <button type="button" class="icon-btn" id="dl-folder" title="Otvoriť priečinok Stiahnuté súbory" aria-label="Otvoriť priečinok">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 8.3v6.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg>
             </button>
-            <button type="button" class="icon-btn" id="dl-close" title="Zbaliť (⌥⌘L)" aria-label="Zbaliť">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m5.5 8 4.5 4.5L14.5 8"/></svg>
+            <button type="button" class="icon-btn page-close" title="Zavrieť panel (Esc – späť na rozhovory)" aria-label="Zavrieť panel">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>
             </button>
+            <p class="page-sub" id="dl-sub">Súbory zo stránok agentov sa ukladajú do priečinka Stiahnuté súbory.</p>
           </div>
-          <div class="dl-body">
+          <div class="sheet-body">
             <ol id="dl-list"></ol>
             <p class="dl-empty" id="dl-empty"><b>Zatiaľ nič</b>Súbory stiahnuté zo stránok agentov sa zobrazia tu a uložia sa do priečinka Stiahnuté súbory.</p>
           </div>
-          <div class="dl-foot">
+          <div class="page-foot">
             <button type="button" class="link" id="dl-clear" title="Odstrániť dokončené zo zoznamu (súbory ostanú)">Vyčistiť zoznam</button>
-            <span>⌥⌘L zbalí</span>
+            <span>⌥⌘L otvorí / zavrie</span>
           </div>
         </section>
-        <section id="settings" class="side-settings" hidden aria-labelledby="settings-title">
+        <section id="usage" class="side-page" data-page="usage" hidden aria-labelledby="usage-title">
+          <div class="sheet-head">
+            <h2 id="usage-title">Útrata</h2>
+            <div class="spacer"></div>
+            <button type="button" class="icon-btn page-close" title="Zavrieť panel (Esc – späť na rozhovory)" aria-label="Zavrieť panel">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>
+            </button>
+            <p class="page-sub">Odhad útraty za API podľa počtu tokenov.</p>
+          </div>
+          <div class="sheet-body">
+            <div class="spend-head">
+              <div>
+                <div class="spend-big" id="sp-total">0 $</div>
+                <div class="small" id="sp-sub"></div>
+              </div>
+              <select id="sp-month" aria-label="Mesiac"></select>
+            </div>
+            <div class="budget">
+              <div class="budget-bar" id="sp-budget-bar"><i></i></div>
+              <div class="budget-row">
+                <label for="sp-budget">Mesačný limit</label>
+                <input class="text" id="sp-budget" inputmode="decimal" placeholder="bez limitu" />
+                <span class="small">USD · upozorní pri 80 % a 100 %</span>
+              </div>
+            </div>
+            <div class="days" id="sp-days" aria-label="Útrata po dňoch"></div>
+            <h3>Podľa modelu</h3>
+            <div id="sp-models"></div>
+            <p class="small">Odhad podľa cenníka z počtu tokenov, ktoré vrátilo API. Presnú sumu vidíš vo fakturácii poskytovateľa – tam si nastav aj pevný limit útraty. Claude si históriu rozhovoru ukladá do vyrovnávacej pamäte, takže ďalšie správy v rozhovore sú lacnejšie; OpenAI, xAI a Google to robia automaticky.</p>
+            <button type="button" class="btn danger" id="sp-clear">Vymazať prehľad…</button>
+          </div>
+        </section>
+        <section id="settings" class="side-page" data-page="settings" hidden aria-labelledby="settings-title">
         <div class="sheet-head">
           <h2 id="settings-title">Nastavenia</h2>
           <div class="segmented" id="settings-tabs" role="tablist">
             <button type="button" data-tab="models" aria-selected="true">Modely</button>
             <button type="button" data-tab="answers">Odpovede</button>
             <button type="button" data-tab="look">Vzhľad</button>
-            <button type="button" data-tab="spend">Útrata</button>
             <button type="button" data-tab="data">Údaje</button>
           </div>
-          <button type="button" class="icon-btn" id="close-settings" title="Zavrieť panel (Esc – späť na rozhovory)" aria-label="Zavrieť panel">
+          <button type="button" class="icon-btn page-close" id="close-settings" title="Zavrieť panel (Esc – späť na rozhovory)" aria-label="Zavrieť panel">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>
           </button>
         </div>
@@ -143,29 +175,6 @@
             </div>
           </section>
 
-          <section data-pane="spend" hidden>
-            <div class="spend-head">
-              <div>
-                <div class="spend-big" id="sp-total">0 $</div>
-                <div class="small" id="sp-sub"></div>
-              </div>
-              <select id="sp-month" aria-label="Mesiac"></select>
-            </div>
-            <div class="budget">
-              <div class="budget-bar" id="sp-budget-bar"><i></i></div>
-              <div class="budget-row">
-                <label for="sp-budget">Mesačný limit</label>
-                <input class="text" id="sp-budget" inputmode="decimal" placeholder="bez limitu" />
-                <span class="small">USD · upozorní pri 80 % a 100 %</span>
-              </div>
-            </div>
-            <div class="days" id="sp-days" aria-label="Útrata po dňoch"></div>
-            <h3>Podľa modelu</h3>
-            <div id="sp-models"></div>
-            <p class="small">Odhad podľa cenníka z počtu tokenov, ktoré vrátilo API. Presnú sumu vidíš vo fakturácii poskytovateľa – tam si nastav aj pevný limit útraty. Claude si históriu rozhovoru ukladá do vyrovnávacej pamäte, takže ďalšie správy v rozhovore sú lacnejšie; OpenAI, xAI a Google to robia automaticky.</p>
-            <button type="button" class="btn danger" id="sp-clear">Vymazať prehľad…</button>
-          </section>
-
           <section data-pane="data" hidden>
             <div class="rows">
               <div class="row-item">
@@ -197,25 +206,23 @@
         </div>
         </section>
         <div class="side-bottom">
-          <button type="button" class="side-btn dl-btn" id="open-downloads" title="Sťahovanie (⌥⌘L)" aria-pressed="false">
-            <span class="dl-ico">
-              <svg class="dl-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke-width="2"/><circle class="dl-progress" cx="12" cy="12" r="10.5" fill="none" stroke-width="2" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 12 12)"/></svg>
-              <svg class="dl-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v9M6 9.5l4 4 4-4"/><path d="M5 16h10"/></svg>
-            </span>
+          <button type="button" class="side-btn" id="open-downloads" data-page="downloads" title="Sťahovanie (⌥⌘L)" aria-pressed="false">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5v9M6 8.5l4 4 4-4"/><path d="M4.5 16h11"/></svg>
             <span>Sťahovanie</span>
             <span class="spacer"></span>
-            <b id="dl-count" hidden></b>
+            <b class="side-val accent" id="dl-count" hidden></b>
+            <i class="side-meter" id="dl-meter" hidden><i></i></i>
           </button>
-          <button type="button" class="side-btn spend" id="spend" title="Prehľad útraty">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 16V9M8 16V5M12 16v-5M16 16V7"/></svg>
-            <span>Tento mesiac</span>
+          <button type="button" class="side-btn spend" id="spend" data-page="usage" title="Útrata" aria-pressed="false">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 16V9M8 16V5M12 16v-5M16 16V7"/></svg>
+            <span>Útrata tento mesiac</span>
             <span class="spacer"></span>
-            <b id="spend-total">0 $</b>
-            <i class="spend-bar" id="spend-bar" hidden><i></i></i>
+            <b class="side-val" id="spend-total">0 $</b>
+            <i class="side-meter" id="spend-bar" hidden><i></i></i>
           </button>
           <div class="side-row">
-          <button type="button" class="side-btn" id="open-settings" title="Nastavenia (⌘,)">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 6h8M15 6h1M4 14h1M8 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="6.5" cy="14" r="1.8"/></svg>
+          <button type="button" class="side-btn" id="open-settings" data-page="settings" title="Nastavenia (⌘,)" aria-pressed="false">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 6h8M15 6h1M4 14h1M8 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="6.5" cy="14" r="1.8"/></svg>
             <span>Nastavenia</span>
           </button>
           <button type="button" class="icon-btn" id="open-help" title="Pomocník (⌘?)" aria-label="Pomocník">
@@ -405,11 +412,11 @@
             <h3>Rozhovory</h3>
             <p>Bočný panel (<kbd>⌘⇧S</kbd>) s hľadaním (<kbd>⌘F</kbd>). Dvojklik premenuje rozhovor. Export do JSON v Nastavenia → Údaje.</p>
             <h3>Útrata</h3>
-            <p>Dole v bočnom paneli je útrata za tento mesiac. Kliknutím otvoríš graf, rozpis podľa modelov a mesačný limit s upozornením.</p>
+            <p>Dole v bočnom paneli je útrata za tento mesiac (pri nastavenom limite aj tenký pásik). Kliknutím sa cez celý bočný panel otvorí graf, rozpis podľa modelov a mesačný limit s upozornením.</p>
             <h3>Posledné rozhovory z webu</h3>
             <p>Rozhovory, ktoré otvoríš na stránkach agentov (Claude, ChatGPT, Grok, Gemini aj pridaných), a úlohy <b>Claude Code</b> sa zobrazia v ľavom bočnom paneli v časti <b>Na webe</b>. Aplikácia prevezme aj zoznam, ktorý ukazuje stránka agenta. Kliknutím rozhovor znova otvoríš, filtrom hore vyberieš agenta alebo len Code, hľadanie (<kbd>⌘F</kbd>) prehľadá aj názvy. Zoznam sa vymaže pri Odhlásiť sa z webových verzií.</p>
             <h3>Sťahovanie z webu</h3>
-            <p>Súbory stiahnuté zo stránok agentov sa uložia do priečinka <b>Stiahnuté súbory</b>. Pri sťahovaní sa v ľavom bočnom paneli sám rozbalí zoznam <b>Sťahovanie</b> s priebehom – súbor tam pozastavíš, zrušíš, otvoríš alebo zobrazíš vo Finderi. Po dokončení sa o 10 sekúnd zbalí (ak si naň neklikol). Rozbalíš alebo zbalíš ho tlačidlom <b>Sťahovanie</b> dole v bočnom paneli alebo <kbd>⌥⌘L</kbd>.</p>
+            <p>Súbory stiahnuté zo stránok agentov sa uložia do priečinka <b>Stiahnuté súbory</b>. Tlačidlo <b>Sťahovanie</b> dole v bočnom paneli ukazuje, koľko súborov sa práve sťahuje, a pod ním tenký pásik priebehu. Kliknutím (alebo <kbd>⌥⌘L</kbd>) sa zoznam otvorí cez celý bočný panel – súbor tam pozastavíš, zrušíš, otvoríš alebo zobrazíš vo Finderi.</p>
           </section>
           <section data-help="keys" hidden>
             <table class="keys">
@@ -422,7 +429,7 @@
               <tr><td><kbd>⌘⇧S</kbd></td><td>Bočný panel</td></tr>
               <tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd> <kbd>⌘R</kbd></td><td>Web: späť, dopredu, znova načítať</td></tr>
               <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd></td><td>Zväčšiť, zmenšiť, skutočná veľkosť</td></tr>
-              <tr><td><kbd>⌥⌘L</kbd></td><td>Sťahovanie v bočnom paneli – rozbaliť / zbaliť</td></tr>
+              <tr><td><kbd>⌥⌘L</kbd></td><td>Sťahovanie v bočnom paneli – otvoriť / zavrieť</td></tr>
               <tr><td><kbd>⌘,</kbd></td><td>Nastavenia (v ľavom bočnom paneli)</td></tr>
               <tr><td><kbd>⌘?</kbd></td><td>Pomocník</td></tr>
               <tr><td><kbd>Esc</kbd></td><td>Zavrieť okno Nastavení / Pomocníka</td></tr>
