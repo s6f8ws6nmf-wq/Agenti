@@ -1,22 +1,22 @@
 {
-  "version": "1.5.6",
+  "version": "1.5.7",
   "date": "2026-12-05",
   "notes": [
-    "Farební roboti na ikone."
+    "Roboti na ikone: modrý, oranžový a zelený."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.6/app.asar",
-      "sha256": "60979de9cc5283306ce49fe46ff949efbc5badeec7efb292558f02f3a0314704",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.7/app.asar",
+      "sha256": "e47b7b2e41e2fce9e877eb70fbc8676ca91d7ffdba72892df0220edc281d897b",
       "size": 60450
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.6/electron.icns",
-      "sha256": "748c487ab5dd1b7473f6d08073d705a17b5e3bdb7f4ec075c674f5bf399b6b91",
-      "size": 426121
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.7/electron.icns",
+      "sha256": "bb21e57ec80d87b3bd3c0bb5556a3901032b016798b60644edf14fd1f8291f49",
+      "size": 428501
     }
   ],
   "full": {
