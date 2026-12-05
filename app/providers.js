@@ -80,6 +80,7 @@ const PRESETS = [
   { key: "mistral", name: "Le Chat", vendor: "Mistral AI", web: "https://chat.mistral.ai/chat", api: "https://api.mistral.ai/v1", keyUrl: "https://console.mistral.ai/api-keys", keyHint: "kľúč Mistral", color: "#fa520f" },
   { key: "deepseek", name: "DeepSeek", vendor: "DeepSeek", web: "https://chat.deepseek.com/", api: "https://api.deepseek.com/v1", keyUrl: "https://platform.deepseek.com/api_keys", keyHint: "sk-…", color: "#4d6bfe" },
   { key: "copilot", name: "Copilot", vendor: "Microsoft", web: "https://copilot.microsoft.com/", color: "#0f6cbd" },
+  { key: "nolanai", name: "NolanAI", vendor: "scenáre a filmová tvorba", web: "https://nolanai.app/", color: "#7c3aed" },
   { key: "metaai", name: "Meta AI", vendor: "Meta", web: "https://www.meta.ai/", color: "#0866ff" },
   { key: "qwen", name: "Qwen", vendor: "Alibaba", web: "https://chat.qwen.ai/", api: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", keyUrl: "https://modelstudio.console.alibabacloud.com/", keyHint: "sk-…", color: "#615ced" },
   { key: "kimi", name: "Kimi", vendor: "Moonshot AI", web: "https://www.kimi.com/", api: "https://api.moonshot.ai/v1", keyUrl: "https://platform.moonshot.ai/console/api-keys", keyHint: "sk-…", color: "#1f2937" },
