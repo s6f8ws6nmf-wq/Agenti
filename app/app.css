@@ -620,3 +620,16 @@ html.mac #setup { -webkit-app-region: drag; }
 .add-foot .btn { min-width: 90px; }
 .prov-head .custom-tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--hover); color: var(--muted); margin-left: 4px; font-weight: 500; }
 @media (max-width: 640px) { .preset-grid { grid-template-columns: 1fr 1fr; } }
+
+/* zbieranie odpovedí pred súhrnom */
+.summary-card { margin-left: auto; margin-right: auto; }
+.compare > button.compare-head { margin-left: max(0px, calc((100% - 820px) / 2)); }
+.compare > .grid { margin-top: 4px; }
+.summary-card.gathering { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; }
+.summary-card.gathering .btn { align-self: flex-start; }
+.status-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.status-chips .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 6px; border-radius: 99px; background: var(--hover); font-size: 12px; }
+.status-chips .chip .g { width: 14px; height: 14px; }
+.status-chips .chip em { font-style: normal; color: var(--muted); }
+.status-chips .chip.ok em { color: var(--ok); }
+.status-chips .chip.bad em { color: var(--danger); }

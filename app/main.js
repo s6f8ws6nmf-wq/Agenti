@@ -558,8 +558,21 @@ function startCompare(conv, providerIds, uptoIndex) {
   return {
     msg,
     run: async () => {
-      await Promise.all(runs.map((r) => r()));
-      if (!msg.answers.some((a) => a.notice === "Zastavené.")) await summarize(conv, msg);
+      // rozhovor beží až do konca súhrnu (aj v krátkej pauze medzi odpoveďami a súhrnom)
+      const guard = new AbortController();
+      if (!running.has(conv.id)) running.set(conv.id, new Set());
+      running.get(conv.id).add(guard);
+      try {
+        await Promise.all(runs.map((r) => r()));
+        if (!guard.signal.aborted && !msg.answers.some((a) => a.notice === "Zastavené.")) await summarize(conv, msg);
+      } finally {
+        const set = running.get(conv.id);
+        if (set) {
+          set.delete(guard);
+          if (!set.size) running.delete(conv.id);
+        }
+        send("chat:update", { convId: conv.id, msgId: msg.id, provider: msg.answers[0].provider, patch: {}, running: running.has(conv.id) });
+      }
     },
   };
 }
@@ -574,11 +587,16 @@ function summarizerFor(answers) {
   return ok ? ok.provider : PROVIDER_IDS.find(isEnabled) || null;
 }
 
-const SUMMARY_PROMPT = `Si skúsený redaktor. Používateľ položil otázku viacerým AI asistentom naraz a dostal od nich odpovede (nižšie). Tvoja úloha:
-1. Vyhodnoť odpovede – čo je správne, čo je najužitočnejšie, kde sa líšia alebo si protirečia, čo niektorá vynechala alebo uviedla nesprávne.
-2. Napíš JEDNU ucelenú, prehľadnú a čitateľnú odpoveď na pôvodnú otázku, ktorá spojí to najlepšie zo všetkých. Neopakuj to isté viackrát. Kde sa odpovede rozchádzajú, uveď správnu verziu (alebo obe s vysvetlením).
-3. Na koniec pridaj krátku časť „**Zhoda a rozdiely**" (2–4 body): v čom sa asistenti zhodli, v čom líšili, a ktorá odpoveď bola najlepšia.
-Odpovedaj v jazyku otázky. Formátuj v Markdowne (nadpisy, odrážky, tabuľky podľa potreby). Nepíš úvod typu „Tu je súhrn".`;
+const SUMMARY_PROMPT = `Si skúsený redaktor. Používateľ položil otázku viacerým AI asistentom naraz a dostal od nich odpovede (nižšie). Používateľ ich nechce čítať všetky – chce JEDNU prehľadnú odpoveď.
+Postup:
+1. Vyhodnoť odpovede – čo je správne a najužitočnejšie, kde sa líšia alebo si protirečia, čo niektorá vynechala alebo uviedla nesprávne.
+2. Napíš jednu ucelenú odpoveď na pôvodnú otázku, ktorá spojí to najlepšie zo všetkých:
+   - začni 1–3 vetami s priamou odpoveďou,
+   - potom podrobnosti, prehľadne členené (krátke odseky, odrážky, prípadne tabuľka),
+   - nič neopakuj, nespomínaj, ktorý asistent čo napísal (okrem poslednej časti),
+   - kde sa odpovede rozchádzajú, uveď správnu verziu, prípadne obe s vysvetlením.
+3. Na koniec pridaj krátku časť „**Zhoda a rozdiely**“ (2–4 body): v čom sa asistenti zhodli, v čom sa líšili a ktorá odpoveď bola najlepšia.
+Odpovedaj v jazyku otázky, formátuj v Markdowne. Nepíš úvod typu „Tu je súhrn“.`;
 
 function summaryHistory(conv, msg, providerId, model) {
   const idx = conv.messages.indexOf(msg);

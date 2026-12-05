@@ -1,20 +1,20 @@
 {
-  "version": "2.7.0",
+  "version": "2.7.1",
   "date": "2026-12-05",
   "notes": [
-    "Súhrnná odpoveď zo všetkých agentov cez API, Nastavenia a Sťahovanie v ľavom bočnom paneli, okno si pamätá veľkosť a polohu."
+    "Otázka cez API: namiesto stĺpcov len stav a potom jedna prehľadná súhrnná odpoveď; jednotlivé odpovede zbalené pod ňou."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.0/app.asar",
-      "sha256": "3a091d8b1c8f75fdae1b148b444cc0679f0af8e23c6b42be05d6089d834250e0",
-      "size": 4144922
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.1/app.asar",
+      "sha256": "cccb89f5c099eb0dc21479fbc22ea8a0f7f3aa1e08b3e135e7cf8098c587328d",
+      "size": 4148294
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.1/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }

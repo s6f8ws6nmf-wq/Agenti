@@ -552,7 +552,31 @@
           ),
         );
       }
-      const showAll = !sum || sum.error || openCompare.has(msg.id) || (sum.pending && !sum.text);
+      const ok = msg.answers.filter((a) => !a.error && a.text);
+      const isLast = current && current.messages[current.messages.length - 1] === msg;
+      const gathering = msg.answers.some((a) => a.pending) || (!sum && isRunning && isLast && S.summarizer !== "off");
+      if (!sum && gathering) {
+        // kým odpovedajú, namiesto neprehľadných stĺpcov len stav – potom príde jedna súhrnná odpoveď
+        wrap.append(
+          el(
+            "div",
+            { class: "summary-card gathering" },
+            el("div", { class: "who summary-who" }, el("span", { class: "stack" }, ...msg.answers.map((a) => glyph(a.provider))), el("span", {}, "Zbieram odpovede od agentov…")),
+            el("div", { class: "thinking" }, el("i"), el("i"), el("i")),
+            statusChips(msg),
+          ),
+        );
+      } else if (!sum && ok.length >= 2 && !decided) {
+        wrap.append(
+          el(
+            "div",
+            { class: "summary-card gathering" },
+            el("div", { class: "who summary-who" }, el("span", { class: "stack" }, ...ok.map((a) => glyph(a.provider))), el("span", {}, `${ok.length} odpovede od agentov`)),
+            el("button", { class: "btn primary", type: "button", onclick: () => retry(msg.id, "summary") }, "Zhrnúť do jednej odpovede"),
+          ),
+        );
+      }
+      const showAll = openCompare.has(msg.id) || (!gathering && (!sum ? ok.length < 2 || decided : Boolean(sum.error)));
       const head = el(
         "button",
         { type: "button", class: "compare-head toggle", "aria-expanded": String(Boolean(showAll)), onclick: () => {
@@ -561,10 +585,9 @@
           replaceMessage(msg);
         } },
         icon("arrow"),
-        el("span", {}, sum ? `Odpovede jednotlivých agentov (${msg.answers.length})` : decided ? "Ďalšie otázky nadväzujú na odpoveď: " : "Odpovede od všetkých"),
+        el("span", {}, decided ? "Ďalšie otázky nadväzujú na odpoveď: " : `Odpovede jednotlivých agentov (${msg.answers.length})`),
         decided ? el("b", {}, nameOf(msg.chosen)) : null,
       );
-      if (!sum) head.disabled = true;
       wrap.append(head);
       if (!showAll) return wrap;
       const grid = el("div", { class: "grid" });
@@ -584,6 +607,22 @@
       return wrap;
     }
     return el("div");
+  }
+
+  function statusChips(msg) {
+    return el(
+      "div",
+      { class: "status-chips" },
+      ...msg.answers.map((a) =>
+        el(
+          "span",
+          { class: `chip ${a.pending ? "busy" : a.error ? "bad" : "ok"}`, title: a.error || "" },
+          glyph(a.provider),
+          nameOf(a.provider),
+          el("em", {}, a.pending ? (a.text ? "píše…" : "premýšľa…") : a.error ? "chyba" : "hotovo"),
+        ),
+      ),
+    );
   }
 
   function renderThread(keepScroll) {
