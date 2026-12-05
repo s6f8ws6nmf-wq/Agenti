@@ -1250,6 +1250,7 @@
         el("option", { value: "api", selected: S.startAgent === "api" || (providerOf(S.startAgent) && providerOf(S.startAgent).mode === "api") }, "API – odpovede od všetkých"),
         ...S.providers.filter((p) => p.mode === "web").map((p) => el("option", { value: p.id, selected: S.startAgent === p.id }, `${p.name} (web)`)),
       );
+      renderOrder();
       renderProviders();
     }
     if (settingsTab === "answers") {
@@ -1272,6 +1273,61 @@
       $("version").textContent = S.version;
       $("about-runtime").textContent = `Electron ${S.electron} · funguje od macOS 11 Big Sur`;
     }
+  }
+
+  // Poradie v rýchlej voľbe: webové aplikácie (tlačidlo API je vždy posledné).
+  async function saveOrder(ids) {
+    // ostatní agenti (cez API, vypnutí) si ponechajú relatívne poradie za webovými
+    const rest = S.providers.map((p) => p.id).filter((id) => !ids.includes(id));
+    applyState(await api.setSettings({ order: [...ids, ...rest] }));
+  }
+
+  function renderOrder() {
+    const list = $("order-list");
+    const items = webProviders();
+    list.replaceChildren();
+    $("order-list").parentElement.hidden = items.length < 2;
+    const ids = items.map((p) => p.id);
+    const move = (from, to) => {
+      if (to < 0 || to >= ids.length || from === to) return;
+      const next = ids.slice();
+      next.splice(to, 0, next.splice(from, 1)[0]);
+      saveOrder(next);
+    };
+    items.forEach((p, i) => {
+      const li = el(
+        "li",
+        { draggable: "true", "data-id": p.id },
+        el("span", { class: "grip", "aria-hidden": "true" }, "⋮⋮"),
+        el("span", { class: "num" }, String(i + 1)),
+        glyph(p.id),
+        el("span", { class: "nm" }, p.name),
+        el("span", { class: "spacer" }),
+        el("button", { class: "mini", type: "button", title: "Posunúť vyššie", "aria-label": `${p.name} vyššie`, disabled: i === 0, onclick: () => move(i, i - 1) }, "↑"),
+        el("button", { class: "mini", type: "button", title: "Posunúť nižšie", "aria-label": `${p.name} nižšie`, disabled: i === items.length - 1, onclick: () => move(i, i + 1) }, "↓"),
+      );
+      li.addEventListener("dragstart", (e) => {
+        e.dataTransfer.setData("text/agent-order", String(i));
+        e.dataTransfer.effectAllowed = "move";
+        li.classList.add("dragging");
+      });
+      li.addEventListener("dragend", () => li.classList.remove("dragging"));
+      li.addEventListener("dragover", (e) => {
+        if (!e.dataTransfer.types.includes("text/agent-order")) return;
+        e.preventDefault();
+        li.classList.add("over");
+      });
+      li.addEventListener("dragleave", () => li.classList.remove("over"));
+      li.addEventListener("drop", (e) => {
+        const from = Number(e.dataTransfer.getData("text/agent-order"));
+        li.classList.remove("over");
+        if (!Number.isInteger(from)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        move(from, i);
+      });
+      list.append(li);
+    });
   }
 
   function renderProviders() {

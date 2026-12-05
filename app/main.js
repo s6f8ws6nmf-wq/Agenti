@@ -79,6 +79,7 @@ const DEFAULTS = {
   startAgent: "last", // po spustení: "last", "api" (všetci cez API) alebo id agenta cez web
   view: "api", // naposledy zobrazené: "api" alebo id agenta cez web
   window: null, // posledná poloha a veľkosť okna { x, y, width, height, maximized }
+  order: [], // poradie agentov v rýchlej voľbe (id); neuvedení idú na koniec v pôvodnom poradí
   summarizer: "auto", // súhrnná odpoveď z porovnania: "auto", "off" alebo id agenta
   custom: [], // pridaní agenti [{ id, name, web, api, model, color, preset }]
 };
@@ -194,6 +195,16 @@ function applyCustom() {
 
 const customOf = (id) => settings.custom.find((c) => c.id === id);
 
+// Agenti v poradí, ktoré si používateľ nastavil (rýchla voľba, menu, nastavenia)
+function orderedProviders() {
+  const order = Array.isArray(settings.order) ? settings.order : [];
+  const rank = (id) => {
+    const i = order.indexOf(id);
+    return i < 0 ? order.length + PROVIDER_IDS.indexOf(id) : i;
+  };
+  return providers.PROVIDERS.slice().sort((a, b) => rank(a.id) - rank(b.id));
+}
+
 function writeSettingsNow() {
   clearTimeout(saveTimer);
   try {
@@ -302,7 +313,7 @@ function publicState() {
     encryption: safeStorage.isEncryptionAvailable(),
     rekey: (settings.migratedKeys || []).filter((id) => PROVIDER_IDS.includes(id) && !hasKey(id)),
     presets: providers.PRESETS.map((x) => ({ key: x.key, name: x.name, vendor: x.vendor, web: x.web || "", api: x.api || "", model: x.model || "", color: x.color, help: x.help || "" })),
-    providers: providers.PROVIDERS.map((p) => ({
+    providers: orderedProviders().map((p) => ({
       id: p.id,
       name: p.name,
       vendor: p.vendor,
@@ -726,6 +737,10 @@ function registerIpc() {
     if (["last", "api", ...PROVIDER_IDS].includes(patch.startAgent)) settings.startAgent = patch.startAgent;
     if (["api", ...PROVIDER_IDS].includes(patch.view)) settings.view = patch.view;
     if (["auto", "off", ...PROVIDER_IDS].includes(patch.summarizer)) settings.summarizer = patch.summarizer;
+    if (Array.isArray(patch.order)) {
+      settings.order = [...new Set(patch.order.filter((id) => PROVIDER_IDS.includes(id)))];
+      buildMenu(); // ⌘1–9 podľa nového poradia
+    }
     if (typeof patch.sidebar === "boolean") settings.sidebar = patch.sidebar;
     if (Number.isFinite(patch.budget) && patch.budget >= 0 && patch.budget < 1e6) {
       settings.budget = Math.round(patch.budget * 100) / 100;
@@ -1167,7 +1182,7 @@ function command(name) {
 }
 
 function buildMenu() {
-  const providerItems = providers.PROVIDERS.map((p, i) => ({
+  const providerItems = orderedProviders().map((p, i) => ({
     label: p.name,
     accelerator: i < 9 ? `CmdOrCtrl+${i + 1}` : undefined,
     click: () => command(`provider:${p.id}`),

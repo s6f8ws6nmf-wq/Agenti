@@ -643,3 +643,17 @@ html.mac #setup { -webkit-app-region: drag; }
 
 .add-ready { margin: 0 0 12px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ok) 12%, transparent); font-size: 12.5px; }
 .key-help { grid-column: 2 / 3; color: var(--muted); font-size: 12px; line-height: 1.45; }
+
+/* poradie v rýchlej voľbe */
+.order-box { margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.order-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.order-title .small { font-weight: 400; }
+#order-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+#order-list li { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px; border-radius: 8px; background: var(--hover); font-size: 13px; cursor: grab; user-select: none; }
+#order-list li.dragging { opacity: 0.4; }
+#order-list li.over { box-shadow: inset 0 2px 0 var(--accent); }
+#order-list .grip { color: var(--faint); font-size: 11px; letter-spacing: -2px; width: 12px; text-align: center; }
+#order-list .num { width: 14px; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+#order-list .g { width: 16px; height: 16px; }
+#order-list .mini { height: 22px; padding: 0 7px; font-size: 13px; }
+#order-list .mini:disabled { opacity: 0.3; cursor: default; }
