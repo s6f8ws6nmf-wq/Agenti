@@ -29,7 +29,7 @@ Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
 **Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.1**
 (nová ikona, prihlásenie do Gemini, Nastavenia s krížikom).
-**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.7.5**.
+**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.8.0**.
 
 **Mal si nainštalovanú Agenti 2.0.x alebo 2.1.x pod názvom „Agenti“?** Tá sa už neaktualizuje.
 Vymaž ju a stiahni si obe aplikácie zhora. Agenti 2.0 pri prvom spustení prevezme rozhovory
@@ -46,7 +46,7 @@ Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepín
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
 - Nová ikona (rovnaká ako Agenti 2.0).
 
-## Agenti 2.0 (2.7.5)
+## Agenti 2.0 (2.8.0)
 
 ### Ako začať
 
@@ -62,6 +62,11 @@ vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke ma
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+### Novinky v 2.8.0
+
+- **Groq je vstavaný agent** (vedľa Claude, ChatGPT, Grok a Gemini) – len cez API, predvolený model openai/gpt-oss-120b, návod na kľúč priamo v aplikácii. Na začiatku je vypnutý; zapneš ho v Nastavenia → Modely a vložíš kľúč z console.groq.com.
+- Groq pridaný skôr cez „Pridať agenta“ sa automaticky prenesie aj s kľúčom a modelom.
 
 ### Novinky v 2.7.5
 
@@ -99,7 +104,7 @@ vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke ma
 
 ### Novinky v 2.6.0
 
-- **Ďalší agenti** – Nastavenia → Modely (alebo úvodná obrazovka) → **+ Pridať agenta**: Perplexity, Le Chat (Mistral), DeepSeek, Copilot, Meta AI, Qwen, Kimi, OpenRouter, Groq a Ollama jedným klikom.
+- **Ďalší agenti** – Nastavenia → Modely (alebo úvodná obrazovka) → **+ Pridať agenta**: Perplexity, Le Chat (Mistral), DeepSeek, Copilot, Meta AI, Qwen, Kimi, OpenRouter a Ollama jedným klikom.
 - **Vlastní agenti** – ľubovoľný názov, webová adresa (režim Web) a/alebo API adresa kompatibilná s OpenAI (režim API, aj lokálne modely cez `http://localhost`). Pridaný agent sa správa ako vstavaný: vlastné tlačidlo v prepínači cez web, odpovede vedľa ostatných cez API, API kľúč zašifrovaný v Kľúčenke.
 - Pridaného agenta upravíš alebo odstrániš priamo v jeho karte v Nastaveniach.
 

@@ -33,13 +33,14 @@
   // Pridaní agenti: farebný krúžok s prvým písmenom názvu (app.js plní window.AgentCustom).
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const letter = (info) => {
-    const ch = (Array.from(String(info.name || "?").trim())[0] || "?").toUpperCase();
+    const first = Array.from(String(info.name || "?").trim())[0] || "?";
+    const ch = info.name === "g" ? "g" : first.toUpperCase();
     const color = /^#[0-9a-f]{6}$/i.test(info.color) ? info.color : "#6366f1";
     return `<circle r="92" fill="${color}"/><text x="0" y="4" text-anchor="middle" dominant-baseline="middle" font-family="-apple-system, system-ui, sans-serif" font-size="118" font-weight="650" fill="#fff">${esc(ch)}</text>`;
   };
   window.AgentCustom = window.AgentCustom || {};
   window.AgentGlyph = (id) => {
-    const info = !map[id] && window.AgentCustom[id];
+    const info = id === "groq" ? { name: "g", color: "#f55036" } : !map[id] && window.AgentCustom[id];
     return `<svg class="glyph" viewBox="-100 -100 200 200" aria-hidden="true">${info ? letter(info) : (map[id] || claude)()}</svg>`;
   };
 })();

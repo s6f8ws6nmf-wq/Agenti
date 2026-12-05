@@ -108,6 +108,21 @@ function loadSettings() {
   for (const k of ["keys", "models", "enabled", "modelCache", "prices", "modes"]) {
     if (!settings[k] || typeof settings[k] !== "object") settings[k] = {};
   }
+  // Groq je od 2.8 vstavaný: agent pridaný z ponuky sa prenesie (kľúč, model, zapnutie)
+  const oldGroq = (settings.custom || []).find((c) => c.preset === "groq" || (c.api || "").includes("api.groq.com"));
+  if (oldGroq) {
+    if (settings.keys[oldGroq.id] && !settings.keys.groq) settings.keys.groq = settings.keys[oldGroq.id];
+    if (settings.models[oldGroq.id] && !settings.models.groq) settings.models.groq = settings.models[oldGroq.id];
+    if (settings.modelCache[oldGroq.id]) settings.modelCache.groq = settings.modelCache[oldGroq.id];
+    if (settings.enabled[oldGroq.id] !== undefined && settings.enabled.groq === undefined) settings.enabled.groq = settings.enabled[oldGroq.id];
+    for (const k of ["keys", "models", "enabled", "modelCache", "modes"]) delete settings[k][oldGroq.id];
+    if (settings.view === oldGroq.id) settings.view = "api";
+    if (settings.startAgent === oldGroq.id) settings.startAgent = "last";
+    settings.custom = settings.custom.filter((c) => c !== oldGroq);
+    applyCustom();
+  }
+  // nový vstavaný agent bez kľúča je na začiatku vypnutý (inak by úvodná obrazovka chcela kľúč)
+  if (settings.enabled.groq === undefined && !(settings.keys.groq && settings.keys.groq.enc)) settings.enabled.groq = false;
 }
 
 // ---------- pridaní agenti ----------
@@ -238,6 +253,7 @@ function hasKey(id) {
 
 // "web" = webová stránka agenta v okne, "api" = vlastné rozhranie cez API kľúč
 function modeOf(id) {
+  if (providers.byId[id] && providers.byId[id].apiOnly) return "api";
   const c = customOf(id);
   if (c && !c.api) return "web";
   if (c && !c.web) return "api";
@@ -297,6 +313,7 @@ function publicState() {
       webUrl: p.custom ? p.web : "",
       apiUrl: p.custom ? p.base : "",
       customModel: p.custom ? p.defaultModel : "",
+      apiOnly: Boolean(p.apiOnly),
       help: p.help || "",
       keyUrl: p.keyUrl,
       keyHint: p.keyHint,
@@ -419,8 +436,8 @@ function userTurn(m, providerId) {
       docs.push(`[Príloha „${meta.name}“ už nie je k dispozícii.]`);
     } else if (a.kind === "text") {
       docs.push(`<dokument nazov="${a.name.replace(/"/g, "'")}">\n${a.text}\n</dokument>`);
-    } else if (a.kind === "pdf" && providerId === "grok") {
-      docs.push(`[Príloha „${a.name}“ je PDF – Grok PDF súbory nečíta.]`);
+    } else if (a.kind === "pdf" && (providerId === "grok" || providerId === "groq")) {
+      docs.push(`[Príloha „${a.name}“ je PDF – ${providers.byId[providerId].name} PDF súbory nečíta.]`);
     } else {
       files.push({ kind: a.kind, mime: a.mime, name: a.name, data: a.data });
     }

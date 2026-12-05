@@ -57,6 +57,18 @@ const PROVIDERS = [
     defaultModel: "",
     fallbackModels: [],
   },
+  {
+    id: "groq",
+    name: "Groq",
+    vendor: "rýchle otvorené modely",
+    keyUrl: "https://console.groq.com/keys",
+    keyHint: "gsk_…",
+    base: "https://api.groq.com/openai/v1",
+    defaultModel: "openai/gpt-oss-120b",
+    fallbackModels: ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"],
+    apiOnly: true, // Groq nemá webový chat – len cez API
+    help: "Kľúč vytvoríš zadarmo na console.groq.com → API Keys → Create API Key (začína gsk_). Groq je veľmi rýchly a má štedrý bezplatný limit.",
+  },
 ];
 
 const BUILTIN = PROVIDERS.slice();
@@ -74,7 +86,6 @@ const PRESETS = [
   { key: "huggingface", name: "Hugging Face", vendor: "tisíce otvorených modelov", web: "https://huggingface.co/chat/", api: "https://router.huggingface.co/v1", model: "openai/gpt-oss-120b", keyUrl: "https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained", keyHint: "hf_…", color: "#ff9d00",
     help: "Kľúč (token) vytvoríš na huggingface.co → Settings → Access Tokens → Create new token: typ Fine-grained, zaškrtni „Make calls to Inference Providers“, ulož a skopíruj (začína hf_). Mesačne je malý kredit zadarmo, potom sa platí podľa spotreby." },
   { key: "openrouter", name: "OpenRouter", vendor: "stovky modelov cez jeden kľúč", api: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys", keyHint: "sk-or-…", color: "#6467f2" },
-  { key: "groq", name: "Groq", vendor: "rýchle otvorené modely", api: "https://api.groq.com/openai/v1", keyUrl: "https://console.groq.com/keys", keyHint: "gsk_…", color: "#f55036" },
   { key: "ollama", name: "Ollama", vendor: "modely na tomto Macu", api: "http://localhost:11434/v1", keyUrl: "https://ollama.com/download", keyHint: "ľubovoľný text, napr. ollama", color: "#6b7280" },
 ];
 
@@ -399,6 +410,7 @@ async function listOpenAI(providerId, key) {
   const j = await res.json();
   const ids = (j.data || j.models || []).map((m) => m.id || m.name).filter(Boolean);
   if (isCustom(providerId)) return ids;
+  if (providerId === "groq") return ids.filter((id) => !/(whisper|guard|tts|playai|orpheus|prompt-guard|safeguard|distil|compound)/i.test(id));
   if (providerId === "grok") return ids.filter((id) => /^grok/i.test(id) && !/(image|imagine|video)/i.test(id));
   return ids.filter((id) => /^(gpt-|o\d|chatgpt)/i.test(id) && !OPENAI_EXCLUDE.test(id));
 }
@@ -517,7 +529,7 @@ function pickDefault(providerId, ids) {
 
 async function stream(providerId, options, onText) {
   if (providerId === "claude") return streamClaude(options, onText);
-  if (providerId === "chatgpt" || providerId === "grok" || isCustom(providerId)) return streamOpenAI(providerId, options, onText);
+  if (providerId === "chatgpt" || providerId === "grok" || providerId === "groq" || isCustom(providerId)) return streamOpenAI(providerId, options, onText);
   if (providerId === "gemini") return streamGemini(options, onText);
   throw new Error(`Neznámy poskytovateľ ${providerId}`);
 }

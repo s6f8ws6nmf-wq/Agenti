@@ -1,20 +1,20 @@
 {
-  "version": "2.7.5",
+  "version": "2.8.0",
   "date": "2026-12-05",
   "notes": [
-    "Hugging Face medzi agentmi na pridanie jedným klikom, s návodom na vytvorenie kľúča."
+    "Groq ako vstavaný agent (cez API); Groq pridaný skôr sa prenesie aj s kľúčom."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.5/app.asar",
-      "sha256": "f1215eaa528cec725b549c35511c9021541f85ed94ab02414a60be478a941e11",
-      "size": 4154614
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.8.0/app.asar",
+      "sha256": "dfd170b22a7c70eaf069c1cc88309b0ab5687038dd554e4e91bd8c29c62607b9",
+      "size": 4156658
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.5/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.8.0/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }
