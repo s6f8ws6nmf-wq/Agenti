@@ -1212,9 +1212,11 @@
     if (settingsTab === "models" && S) for (const p of S.providers) if (p.hasKey) api.refreshModels(p.id, false);
   }
 
-  function closeSettings() {
+  // hidePanel: zavrie aj celý bočný panel (× a prepínač panela), inak sa vráti zoznam rozhovorov
+  async function closeSettings(hidePanel) {
     $("settings").hidden = true;
     document.body.classList.remove("side-settings");
+    if (hidePanel === true && S && S.sidebar) applyState(await api.setSettings({ sidebar: false }));
     if (!sheetOpen() && !webId) input.focus();
   }
 
@@ -1637,7 +1639,7 @@
     renderSettings();
   });
   $("open-settings").addEventListener("click", () => openSettings());
-  $("close-settings").addEventListener("click", closeSettings);
+  $("close-settings").addEventListener("click", () => closeSettings(true));
 
 
   const segHandler = (id, key, map = (v) => v) =>
@@ -1683,6 +1685,8 @@
   });
 
   async function toggleSidebar() {
+    // otvorené Nastavenia = otvorený panel → prepínač ho zavrie celý
+    if (!$("settings").hidden) return closeSettings(true);
     applyState(await api.setSettings({ sidebar: !S.sidebar }));
   }
 

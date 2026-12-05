@@ -1,20 +1,20 @@
 {
-  "version": "2.7.2",
+  "version": "2.7.3",
   "date": "2026-12-05",
   "notes": [
-    "Jedna platná odpoveď sa zobrazí ako hlavná, chyby ostatných agentov stručne pod ňou; ukončený model sa automaticky nahradí aktuálnym."
+    "× v Nastaveniach zavrie bočný panel; prepínač bočného panela funguje aj pri otvorených Nastaveniach."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.2/app.asar",
-      "sha256": "4b420a20db0a709130d1043e1a38f4e5483ed61179d903fbf595c11ce42590e4",
-      "size": 4152185
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.3/app.asar",
+      "sha256": "89db892430dbbb2f912725378a51f0f9bd25f647ab40271db9e51cfbfc21df9d",
+      "size": 4152568
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.2/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.3/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }
