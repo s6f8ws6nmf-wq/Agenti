@@ -1,6 +1,6 @@
-// Bočný panel Sťahovanie (vpravo v hlavnom okne). Otvorí sa sám, keď sa začne
-// sťahovať súbor zo stránky agenta; po dokončení sa o 10 s skryje, ak si naň
-// medzitým neklikol. Ručne: tlačidlo so šípkou hore vpravo, ⌥⌘L, × alebo Esc.
+// Sťahovanie v ľavom bočnom paneli (nad Nastaveniami). Zoznam sa rozbalí sám, keď sa
+// začne sťahovať súbor zo stránky agenta; po dokončení sa o 10 s zbalí, ak si naň
+// medzitým neklikol. Ručne: tlačidlo Sťahovanie dole v paneli, ⌥⌘L alebo Esc.
 (() => {
   const api = window.agenti;
   const $ = (id) => document.getElementById(id);
@@ -151,9 +151,10 @@
   // tlačidlo hore v okne (krúžok priebehu)
   function renderButton() {
     const b = $("open-downloads");
-    const webMode = document.body.classList.contains("web-mode");
-    b.hidden = !summary.count && !webMode && !isOpen();
     b.classList.toggle("active", summary.active > 0);
+    const count = $("dl-count");
+    count.hidden = !summary.active;
+    count.textContent = summary.progress > 0 ? `${Math.round(summary.progress * 100)} %` : String(summary.active);
     b.classList.toggle("indeterminate", summary.progress < 0);
     b.setAttribute("aria-pressed", String(isOpen()));
     b.querySelector(".dl-progress").setAttribute("stroke-dasharray", `${Math.round(Math.max(0, summary.progress) * 100)} 100`);
@@ -172,6 +173,8 @@
       touched = false;
     }
     if (!open) autoOpened = false;
+    // panel je v ľavom bočnom paneli – musí byť viditeľný (a nie v režime Nastavení)
+    if (open) document.dispatchEvent(new CustomEvent("dlpanel:open"));
     document.body.classList.toggle("no-dlpanel", !open);
     panel.setAttribute("aria-hidden", String(!open));
     renderButton();

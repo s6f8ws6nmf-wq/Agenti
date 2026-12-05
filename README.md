@@ -29,7 +29,7 @@ Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
 **Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.1**
 (nová ikona, prihlásenie do Gemini, Nastavenia s krížikom).
-**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.6.0**.
+**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.7.0**.
 
 **Mal si nainštalovanú Agenti 2.0.x alebo 2.1.x pod názvom „Agenti“?** Tá sa už neaktualizuje.
 Vymaž ju a stiahni si obe aplikácie zhora. Agenti 2.0 pri prvom spustení prevezme rozhovory
@@ -46,7 +46,7 @@ Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepín
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
 - Nová ikona (rovnaká ako Agenti 2.0).
 
-## Agenti 2.0 (2.6.0)
+## Agenti 2.0 (2.7.0)
 
 ### Ako začať
 
@@ -62,6 +62,13 @@ vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke ma
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+### Novinky v 2.7.0
+
+- **Súhrnná odpoveď** – keď odpovedá viac agentov cez API, jeden z nich (predvolene Claude) odpovede vyhodnotí a spojí do jednej prehľadnej odpovede s krátkym „Zhoda a rozdiely". Odpovede jednotlivých agentov sú zbalené pod ňou. Ďalšie otázky nadväzujú na súhrn. Kto súhrn robí, alebo jeho vypnutie: Nastavenia → Odpovede.
+- **Nastavenia v ľavom bočnom paneli** – rozšíria panel namiesto okna v strede; stránka agenta ostáva vedľa viditeľná.
+- **Sťahovanie v ľavom bočnom paneli** – tlačidlo Sťahovanie dole v paneli (s priebehom) rozbalí zoznam; samostatné tlačidlo hore vpravo je preč.
+- **Okno si pamätá veľkosť a polohu** (aj maximalizované) pri ďalšom spustení.
 
 ### Novinky v 2.6.0
 

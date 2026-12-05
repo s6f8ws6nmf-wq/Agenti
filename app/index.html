@@ -20,7 +20,167 @@
           <input id="search" type="search" placeholder="Hľadať" autocomplete="off" spellcheck="false" />
         </div>
         <nav id="convs" aria-label="Rozhovory"></nav>
+        <section id="dlpanel" aria-label="Sťahovanie" aria-hidden="true">
+          <div class="dl-head">
+            <h2>Sťahovanie</h2>
+            <div class="spacer"></div>
+            <button type="button" class="icon-btn" id="dl-folder" title="Otvoriť priečinok Stiahnuté súbory" aria-label="Otvoriť priečinok">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 8.3v6.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg>
+            </button>
+            <button type="button" class="icon-btn" id="dl-close" title="Zbaliť (⌥⌘L)" aria-label="Zbaliť">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m5.5 8 4.5 4.5L14.5 8"/></svg>
+            </button>
+          </div>
+          <div class="dl-body">
+            <ol id="dl-list"></ol>
+            <p class="dl-empty" id="dl-empty"><b>Zatiaľ nič</b>Súbory stiahnuté zo stránok agentov sa zobrazia tu a uložia sa do priečinka Stiahnuté súbory.</p>
+          </div>
+          <div class="dl-foot">
+            <button type="button" class="link" id="dl-clear" title="Odstrániť dokončené zo zoznamu (súbory ostanú)">Vyčistiť zoznam</button>
+            <span>⌥⌘L zbalí</span>
+          </div>
+        </section>
+        <section id="settings" class="side-settings" hidden aria-labelledby="settings-title">
+        <div class="sheet-head">
+          <h2 id="settings-title">Nastavenia</h2>
+          <div class="segmented" id="settings-tabs" role="tablist">
+            <button type="button" data-tab="models" aria-selected="true">Modely</button>
+            <button type="button" data-tab="answers">Odpovede</button>
+            <button type="button" data-tab="look">Vzhľad</button>
+            <button type="button" data-tab="spend">Útrata</button>
+            <button type="button" data-tab="data">Údaje</button>
+          </div>
+          <button type="button" class="icon-btn" id="close-settings" title="Zavrieť nastavenia (Esc)" aria-label="Zavrieť nastavenia">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>
+          </button>
+        </div>
+        <div class="sheet-body">
+          <section data-pane="models">
+            <div class="start-row">
+              <label for="start-agent">Po spustení aplikácie otvoriť</label>
+              <select id="start-agent"></select>
+            </div>
+            <p class="lead">Každého agenta môžeš používať <b>cez web</b> – jeho stránka priamo v okne, prihlásenie tvojím účtom (predplatné Pro, Plus…), alebo <b>cez API</b> – vlastné rozhranie s API kľúčom uloženým zašifrovane v Kľúčenke macOS.</p>
+            <p class="lead rekey" id="rekey" hidden></p>
+            <div id="provider-list"></div>
+            <button type="button" class="btn add-agent" id="add-agent">+ Pridať agenta</button>
+            <p class="small">Používanie API sa platí podľa spotreby u každého poskytovateľa, oddelene od predplatného Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced.</p>
+          </section>
+
+          <section data-pane="answers" hidden>
+            <div class="field">
+              <label for="summarizer">Súhrnná odpoveď <span class="small">(keď odpovedá viac agentov cez API)</span></label>
+              <select id="summarizer"></select>
+              <div class="small">Vybraný agent odpovede vyhodnotí a spojí do jednej prehľadnej odpovede. Odpovede jednotlivých agentov ostanú zbalené pod ňou.</div>
+            </div>
+            <div class="field">
+              <label for="system">Pokyny pre všetky modely</label>
+              <textarea id="system" rows="5" placeholder="Napr. Odpovedaj po slovensky, stručne a vecne."></textarea>
+              <div class="small">Pošlú sa ako systémové pokyny na začiatku každého rozhovoru.</div>
+            </div>
+            <div class="field">
+              <label>Úsilie Claude <span class="small">(koľko premýšľa pred odpoveďou)</span></label>
+              <div class="segmented" id="effort">
+                <button type="button" data-v="low">Nízke</button>
+                <button type="button" data-v="medium">Stredné</button>
+                <button type="button" data-v="high">Vysoké</button>
+                <button type="button" data-v="xhigh">Veľmi vys.</button>
+                <button type="button" data-v="max">Max</button>
+              </div>
+              <div class="small">Vyššie úsilie = dôkladnejšie, ale pomalšie a drahšie odpovede.</div>
+            </div>
+            <div class="field">
+              <label>Odoslanie správy</label>
+              <div class="segmented" id="send-key">
+                <button type="button" data-v="enter">Enter</button>
+                <button type="button" data-v="mod-enter">⌘ Enter</button>
+              </div>
+            </div>
+          </section>
+
+          <section data-pane="look" hidden>
+            <div class="field">
+              <label>Vzhľad</label>
+              <div class="segmented" id="appearance">
+                <button type="button" data-v="system">Podľa systému</button>
+                <button type="button" data-v="light">Svetlý</button>
+                <button type="button" data-v="dark">Tmavý</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Veľkosť písma</label>
+              <div class="segmented" id="font-size">
+                <button type="button" data-v="13">Malé</button>
+                <button type="button" data-v="14">Stredné</button>
+                <button type="button" data-v="16">Veľké</button>
+                <button type="button" data-v="18">Najväčšie</button>
+              </div>
+            </div>
+          </section>
+
+          <section data-pane="spend" hidden>
+            <div class="spend-head">
+              <div>
+                <div class="spend-big" id="sp-total">0 $</div>
+                <div class="small" id="sp-sub"></div>
+              </div>
+              <select id="sp-month" aria-label="Mesiac"></select>
+            </div>
+            <div class="budget">
+              <div class="budget-bar" id="sp-budget-bar"><i></i></div>
+              <div class="budget-row">
+                <label for="sp-budget">Mesačný limit</label>
+                <input class="text" id="sp-budget" inputmode="decimal" placeholder="bez limitu" />
+                <span class="small">USD · upozorní pri 80 % a 100 %</span>
+              </div>
+            </div>
+            <div class="days" id="sp-days" aria-label="Útrata po dňoch"></div>
+            <h3>Podľa modelu</h3>
+            <div id="sp-models"></div>
+            <p class="small">Odhad podľa cenníka z počtu tokenov, ktoré vrátilo API. Presnú sumu vidíš vo fakturácii poskytovateľa – tam si nastav aj pevný limit útraty. Claude si históriu rozhovoru ukladá do vyrovnávacej pamäte, takže ďalšie správy v rozhovore sú lacnejšie; OpenAI, xAI a Google to robia automaticky.</p>
+            <button type="button" class="btn danger" id="sp-clear">Vymazať prehľad…</button>
+          </section>
+
+          <section data-pane="data" hidden>
+            <div class="rows">
+              <div class="row-item">
+                <div><b>Úvodné nastavenie</b><div class="small">Znova vybrať agentov a spôsob ich pripojenia.</div></div>
+                <button type="button" class="btn" id="rerun-setup">Spustiť…</button>
+              </div>
+              <div class="row-item">
+                <div><b>Exportovať rozhovory</b><div class="small">Uloží všetky rozhovory do súboru JSON.</div></div>
+                <button type="button" class="btn" id="export">Exportovať…</button>
+              </div>
+              <div class="row-item">
+                <div><b>Priečinok s údajmi</b><div class="small">Rozhovory a nastavenia sú uložené len na tomto Macu.</div></div>
+                <button type="button" class="btn" id="open-data">Otvoriť</button>
+              </div>
+              <div class="row-item">
+                <div><b>Odhlásiť sa z webových verzií</b><div class="small">Vymaže prihlásenie a cookies stránok Claude, ChatGPT, Grok a Gemini.</div></div>
+                <button type="button" class="btn" id="web-clear">Odhlásiť…</button>
+              </div>
+              <div class="row-item">
+                <div><b>Vymazať rozhovory</b><div class="small">API kľúče a nastavenia ostanú.</div></div>
+                <button type="button" class="btn danger" id="clear">Vymazať…</button>
+              </div>
+              <div class="row-item">
+                <div><b>Agenti <span id="version"></span></b><div class="small" id="about-runtime"></div></div>
+                <button type="button" class="btn" id="check-updates">Skontrolovať aktualizácie</button>
+              </div>
+            </div>
+          </section>
+        </div>
+        </section>
         <div class="side-bottom">
+          <button type="button" class="side-btn dl-btn" id="open-downloads" title="Sťahovanie (⌥⌘L)" aria-pressed="false">
+            <span class="dl-ico">
+              <svg class="dl-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke-width="2"/><circle class="dl-progress" cx="12" cy="12" r="10.5" fill="none" stroke-width="2" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 12 12)"/></svg>
+              <svg class="dl-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v9M6 9.5l4 4 4-4"/><path d="M5 16h10"/></svg>
+            </span>
+            <span>Sťahovanie</span>
+            <span class="spacer"></span>
+            <b id="dl-count" hidden></b>
+          </button>
           <button type="button" class="side-btn spend" id="spend" title="Prehľad útraty">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 16V9M8 16V5M12 16v-5M16 16V7"/></svg>
             <span>Tento mesiac</span>
@@ -59,10 +219,6 @@
           <div id="conv-title"></div>
           <div class="spacer"></div>
           <span id="web-status" hidden></span>
-          <button type="button" class="icon-btn dl-btn" id="open-downloads" title="Sťahovanie (⌥⌘L)" aria-label="Sťahovanie" hidden>
-            <svg class="dl-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke-width="2"/><circle class="dl-progress" cx="12" cy="12" r="10.5" fill="none" stroke-width="2" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 12 12)"/></svg>
-            <svg class="dl-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v9M6 9.5l4 4 4-4"/><path d="M5 16h10"/></svg>
-          </button>
           <div id="switcher" role="tablist" aria-label="Model"></div>
         </header>
 
@@ -89,26 +245,6 @@
         </footer>
       </main>
 
-      <aside id="dlpanel" aria-label="Sťahovanie" aria-hidden="true">
-        <div class="dl-head drag">
-          <h2>Sťahovanie</h2>
-          <div class="spacer"></div>
-          <button type="button" class="icon-btn" id="dl-folder" title="Otvoriť priečinok Stiahnuté súbory" aria-label="Otvoriť priečinok">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 8.3v6.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg>
-          </button>
-          <button type="button" class="icon-btn" id="dl-close" title="Skryť panel (⌥⌘L)" aria-label="Skryť panel">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.8" y="4" width="14.4" height="12" rx="2.6"/><path d="M12.4 4v12"/></svg>
-          </button>
-        </div>
-        <div class="dl-body">
-          <ol id="dl-list"></ol>
-          <p class="dl-empty" id="dl-empty"><b>Zatiaľ nič</b>Súbory stiahnuté zo stránok agentov sa zobrazia tu a uložia sa do priečinka Stiahnuté súbory.</p>
-        </div>
-        <div class="dl-foot">
-          <button type="button" class="link" id="dl-clear" title="Odstrániť dokončené zo zoznamu (súbory ostanú)">Vyčistiť zoznam</button>
-          <span>⌥⌘L skryje panel</span>
-        </div>
-      </aside>
     </div>
 
     <div id="drop" hidden>
@@ -237,14 +373,14 @@
           <section data-help="features" hidden>
             <h3>Prílohy (API)</h3>
             <p>Súbory pretiahni do okna, vlož <kbd>⌘V</kbd> alebo klikni na spinku. Podporované sú obrázky (PNG, JPEG, GIF, WebP), PDF a textové súbory (kód, txt, md, csv, json…). Grok PDF nečíta.</p>
-            <h3>Odpovede od všetkých (API)</h3>
-            <p>Každá otázka ide naraz všetkým agentom pripojeným cez API. Každý ďalej nadväzuje na svoju odpoveď; ak chceš, aby všetci nadviazali na jednu konkrétnu, klikni pri nej <b>Použiť túto odpoveď</b>.</p>
+            <h3>Súhrnná odpoveď (API)</h3>
+            <p>Každá otázka ide naraz všetkým agentom pripojeným cez API. Keď odpovedia, jeden z nich (predvolene Claude) odpovede vyhodnotí a spojí do <b>jednej prehľadnej súhrnnej odpovede</b> s krátkym prehľadom, v čom sa zhodli a líšili. Odpovede jednotlivých agentov sú zbalené pod ňou – rozbalíš ich kliknutím na <b>Odpovede jednotlivých agentov</b>. Ďalšie otázky nadväzujú na súhrn; ak chceš pokračovať s jednou konkrétnou odpoveďou, klikni pri nej <b>Použiť túto odpoveď</b>. Kto súhrn robí (alebo jeho vypnutie) nastavíš v Nastavenia → Odpovede.</p>
             <h3>Rozhovory</h3>
             <p>Bočný panel (<kbd>⌘⇧S</kbd>) s hľadaním (<kbd>⌘F</kbd>). Dvojklik premenuje rozhovor. Export do JSON v Nastavenia → Údaje.</p>
             <h3>Útrata</h3>
             <p>Dole v bočnom paneli je útrata za tento mesiac. Kliknutím otvoríš graf, rozpis podľa modelov a mesačný limit s upozornením.</p>
             <h3>Sťahovanie z webu</h3>
-            <p>Súbory stiahnuté zo stránok agentov sa uložia do priečinka <b>Stiahnuté súbory</b>. Pri sťahovaní sa vpravo sám otvorí panel <b>Sťahovanie</b> s priebehom – súbor tam pozastavíš, zrušíš, otvoríš alebo zobrazíš vo Finderi. Po dokončení sa panel o 10 sekúnd skryje (ak si naň neklikol). Otvoríš alebo skryješ ho tlačidlom so šípkou hore vpravo alebo <kbd>⌥⌘L</kbd>.</p>
+            <p>Súbory stiahnuté zo stránok agentov sa uložia do priečinka <b>Stiahnuté súbory</b>. Pri sťahovaní sa v ľavom bočnom paneli sám rozbalí zoznam <b>Sťahovanie</b> s priebehom – súbor tam pozastavíš, zrušíš, otvoríš alebo zobrazíš vo Finderi. Po dokončení sa o 10 sekúnd zbalí (ak si naň neklikol). Rozbalíš alebo zbalíš ho tlačidlom <b>Sťahovanie</b> dole v bočnom paneli alebo <kbd>⌥⌘L</kbd>.</p>
           </section>
           <section data-help="keys" hidden>
             <table class="keys">
@@ -257,8 +393,8 @@
               <tr><td><kbd>⌘⇧S</kbd></td><td>Bočný panel</td></tr>
               <tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd> <kbd>⌘R</kbd></td><td>Web: späť, dopredu, znova načítať</td></tr>
               <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd></td><td>Zväčšiť, zmenšiť, skutočná veľkosť</td></tr>
-              <tr><td><kbd>⌥⌘L</kbd></td><td>Panel Sťahovanie – zobraziť / skryť</td></tr>
-              <tr><td><kbd>⌘,</kbd></td><td>Nastavenia</td></tr>
+              <tr><td><kbd>⌥⌘L</kbd></td><td>Sťahovanie v bočnom paneli – rozbaliť / zbaliť</td></tr>
+              <tr><td><kbd>⌘,</kbd></td><td>Nastavenia (v ľavom bočnom paneli)</td></tr>
               <tr><td><kbd>⌘?</kbd></td><td>Pomocník</td></tr>
               <tr><td><kbd>Esc</kbd></td><td>Zavrieť okno Nastavení / Pomocníka</td></tr>
             </table>
@@ -302,134 +438,6 @@
       </div>
     </div>
 
-    <div id="settings" class="sheet-backdrop" hidden>
-      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-        <div class="sheet-head">
-          <h2 id="settings-title">Nastavenia</h2>
-          <div class="segmented" id="settings-tabs" role="tablist">
-            <button type="button" data-tab="models" aria-selected="true">Modely</button>
-            <button type="button" data-tab="answers">Odpovede</button>
-            <button type="button" data-tab="look">Vzhľad</button>
-            <button type="button" data-tab="spend">Útrata</button>
-            <button type="button" data-tab="data">Údaje</button>
-          </div>
-          <button type="button" class="icon-btn" id="close-settings" title="Zavrieť (Esc)" aria-label="Zavrieť">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>
-          </button>
-        </div>
-        <div class="sheet-body">
-          <section data-pane="models">
-            <div class="start-row">
-              <label for="start-agent">Po spustení aplikácie otvoriť</label>
-              <select id="start-agent"></select>
-            </div>
-            <p class="lead">Každého agenta môžeš používať <b>cez web</b> – jeho stránka priamo v okne, prihlásenie tvojím účtom (predplatné Pro, Plus…), alebo <b>cez API</b> – vlastné rozhranie s API kľúčom uloženým zašifrovane v Kľúčenke macOS.</p>
-            <p class="lead rekey" id="rekey" hidden></p>
-            <div id="provider-list"></div>
-            <button type="button" class="btn add-agent" id="add-agent">+ Pridať agenta</button>
-            <p class="small">Používanie API sa platí podľa spotreby u každého poskytovateľa, oddelene od predplatného Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced.</p>
-          </section>
-
-          <section data-pane="answers" hidden>
-            <div class="field">
-              <label for="system">Pokyny pre všetky modely</label>
-              <textarea id="system" rows="5" placeholder="Napr. Odpovedaj po slovensky, stručne a vecne."></textarea>
-              <div class="small">Pošlú sa ako systémové pokyny na začiatku každého rozhovoru.</div>
-            </div>
-            <div class="field">
-              <label>Úsilie Claude <span class="small">(koľko premýšľa pred odpoveďou)</span></label>
-              <div class="segmented" id="effort">
-                <button type="button" data-v="low">Nízke</button>
-                <button type="button" data-v="medium">Stredné</button>
-                <button type="button" data-v="high">Vysoké</button>
-                <button type="button" data-v="xhigh">Veľmi vys.</button>
-                <button type="button" data-v="max">Max</button>
-              </div>
-              <div class="small">Vyššie úsilie = dôkladnejšie, ale pomalšie a drahšie odpovede.</div>
-            </div>
-            <div class="field">
-              <label>Odoslanie správy</label>
-              <div class="segmented" id="send-key">
-                <button type="button" data-v="enter">Enter</button>
-                <button type="button" data-v="mod-enter">⌘ Enter</button>
-              </div>
-            </div>
-          </section>
-
-          <section data-pane="look" hidden>
-            <div class="field">
-              <label>Vzhľad</label>
-              <div class="segmented" id="appearance">
-                <button type="button" data-v="system">Podľa systému</button>
-                <button type="button" data-v="light">Svetlý</button>
-                <button type="button" data-v="dark">Tmavý</button>
-              </div>
-            </div>
-            <div class="field">
-              <label>Veľkosť písma</label>
-              <div class="segmented" id="font-size">
-                <button type="button" data-v="13">Malé</button>
-                <button type="button" data-v="14">Stredné</button>
-                <button type="button" data-v="16">Veľké</button>
-                <button type="button" data-v="18">Najväčšie</button>
-              </div>
-            </div>
-          </section>
-
-          <section data-pane="spend" hidden>
-            <div class="spend-head">
-              <div>
-                <div class="spend-big" id="sp-total">0 $</div>
-                <div class="small" id="sp-sub"></div>
-              </div>
-              <select id="sp-month" aria-label="Mesiac"></select>
-            </div>
-            <div class="budget">
-              <div class="budget-bar" id="sp-budget-bar"><i></i></div>
-              <div class="budget-row">
-                <label for="sp-budget">Mesačný limit</label>
-                <input class="text" id="sp-budget" inputmode="decimal" placeholder="bez limitu" />
-                <span class="small">USD · upozorní pri 80 % a 100 %</span>
-              </div>
-            </div>
-            <div class="days" id="sp-days" aria-label="Útrata po dňoch"></div>
-            <h3>Podľa modelu</h3>
-            <div id="sp-models"></div>
-            <p class="small">Odhad podľa cenníka z počtu tokenov, ktoré vrátilo API. Presnú sumu vidíš vo fakturácii poskytovateľa – tam si nastav aj pevný limit útraty. Claude si históriu rozhovoru ukladá do vyrovnávacej pamäte, takže ďalšie správy v rozhovore sú lacnejšie; OpenAI, xAI a Google to robia automaticky.</p>
-            <button type="button" class="btn danger" id="sp-clear">Vymazať prehľad…</button>
-          </section>
-
-          <section data-pane="data" hidden>
-            <div class="rows">
-              <div class="row-item">
-                <div><b>Úvodné nastavenie</b><div class="small">Znova vybrať agentov a spôsob ich pripojenia.</div></div>
-                <button type="button" class="btn" id="rerun-setup">Spustiť…</button>
-              </div>
-              <div class="row-item">
-                <div><b>Exportovať rozhovory</b><div class="small">Uloží všetky rozhovory do súboru JSON.</div></div>
-                <button type="button" class="btn" id="export">Exportovať…</button>
-              </div>
-              <div class="row-item">
-                <div><b>Priečinok s údajmi</b><div class="small">Rozhovory a nastavenia sú uložené len na tomto Macu.</div></div>
-                <button type="button" class="btn" id="open-data">Otvoriť</button>
-              </div>
-              <div class="row-item">
-                <div><b>Odhlásiť sa z webových verzií</b><div class="small">Vymaže prihlásenie a cookies stránok Claude, ChatGPT, Grok a Gemini.</div></div>
-                <button type="button" class="btn" id="web-clear">Odhlásiť…</button>
-              </div>
-              <div class="row-item">
-                <div><b>Vymazať rozhovory</b><div class="small">API kľúče a nastavenia ostanú.</div></div>
-                <button type="button" class="btn danger" id="clear">Vymazať…</button>
-              </div>
-              <div class="row-item">
-                <div><b>Agenti <span id="version"></span></b><div class="small" id="about"></div></div>
-                <button type="button" class="btn" id="check-updates">Skontrolovať aktualizácie</button>
-              </div>
-            </div>
-          </section>
-        </div>
-      </div>
-    </div>
 
     <div id="toast" role="status" hidden></div>
 

@@ -523,17 +523,50 @@
       return node;
     }
     if (msg.role === "compare") {
-      const decided = Boolean(msg.chosen);
+      const decided = Boolean(msg.chosen) && msg.chosen !== "summary";
       const wrap = el("div", { class: `msg compare${decided ? " decided" : ""}`, "data-id": msg.id });
-      wrap.append(
-        el(
-          "div",
-          { class: "compare-head" },
-          icon("arrow"),
-          el("span", {}, decided ? "Ďalšie otázky nadväzujú na odpoveď: " : "Odpovede od všetkých"),
-          decided ? el("b", {}, nameOf(msg.chosen)) : null,
-        ),
+      const sum = msg.summary;
+      if (sum) {
+        const body = el("div", { class: "answer-body", "data-key": `${msg.id}:summary` });
+        fillAnswer(body, sum);
+        const ok = msg.answers.filter((a) => !a.error && a.text);
+        const actions = el("div", { class: "actions" });
+        if (!sum.pending) {
+          if (sum.text) actions.append(el("button", { class: "mini", type: "button", title: "Kopírovať", onclick: () => copy(sum.text) }, icon("copy")));
+          actions.append(el("button", { class: "mini", type: "button", title: "Zhrnúť znova", onclick: () => retry(msg.id, "summary") }, icon("retry")));
+        }
+        wrap.append(
+          el(
+            "div",
+            { class: "summary-card" },
+            el(
+              "div",
+              { class: "who summary-who" },
+              el("span", { class: "stack" }, ...ok.map((a) => glyph(a.provider))),
+              el("span", {}, "Súhrnná odpoveď"),
+              el("span", { class: "model" }, `z ${ok.length} odpovedí · vyhodnotil ${nameOf(sum.provider)}`),
+              costLabel(sum),
+            ),
+            body,
+            actions,
+          ),
+        );
+      }
+      const showAll = !sum || sum.error || openCompare.has(msg.id) || (sum.pending && !sum.text);
+      const head = el(
+        "button",
+        { type: "button", class: "compare-head toggle", "aria-expanded": String(Boolean(showAll)), onclick: () => {
+          if (openCompare.has(msg.id)) openCompare.delete(msg.id);
+          else openCompare.add(msg.id);
+          replaceMessage(msg);
+        } },
+        icon("arrow"),
+        el("span", {}, sum ? `Odpovede jednotlivých agentov (${msg.answers.length})` : decided ? "Ďalšie otázky nadväzujú na odpoveď: " : "Odpovede od všetkých"),
+        decided ? el("b", {}, nameOf(msg.chosen)) : null,
       );
+      if (!sum) head.disabled = true;
+      wrap.append(head);
+      if (!showAll) return wrap;
       const grid = el("div", { class: "grid" });
       for (const ans of msg.answers) {
         const body = el("div", { class: "body answer-body", "data-key": `${msg.id}:${ans.provider}` });
@@ -586,6 +619,10 @@
     const msg = current.messages.find((m) => m.id === msgId);
     if (!msg) return null;
     if (msg.role === "assistant") return { msg, ans: msg };
+    if (msg.role === "compare" && provider === "summary") {
+      if (!msg.summary) msg.summary = { provider: "", text: "" };
+      return { msg, ans: msg.summary };
+    }
     if (msg.role === "compare") {
       const ans = msg.answers.find((a) => a.provider === provider);
       return ans ? { msg, ans } : null;
@@ -593,6 +630,7 @@
     return null;
   }
 
+  const openCompare = new Set(); // porovnania s rozbalenými odpoveďami jednotlivých agentov
   const dirty = new Map();
   let frame = 0;
   function scheduleRender(msgId, provider) {
@@ -633,7 +671,7 @@
       else hit.ans[k] = v;
     }
     if (running !== undefined) setRunning(running);
-    if (patch.pending === false) replaceMessage(hit.msg);
+    if (patch.pending === false || !thread.querySelector(`[data-key="${msgId}:${provider}"]`)) replaceMessage(hit.msg);
     else scheduleRender(msgId, provider);
   });
 
@@ -912,7 +950,7 @@
 
   // Okná nad aplikáciou (Nastavenia, Pomocník, O aplikácii). Webová stránka agenta je
   // natívny panel nad oknom, takže kým je niektoré otvorené, stránka sa skryje.
-  const SHEETS = ["about", "help", "settings", "setup"];
+  const SHEETS = ["about", "help", "setup", "addagent"];
   const sheetOpen = () => SHEETS.some((id) => !$(id).hidden);
   function afterSheetClosed() {
     if (sheetOpen()) return;
@@ -985,6 +1023,7 @@
     setupDraft = {};
     for (const p of S.providers) setupDraft[p.id] = { on: p.on, mode: p.mode };
     $("settings").hidden = true;
+    document.body.classList.remove("side-settings");
     $("setup").hidden = false;
     renderSetup();
   }
@@ -1077,6 +1116,7 @@
     startView();
   });
   $("rerun-setup").addEventListener("click", () => openSetup());
+  $("summarizer").addEventListener("change", async (e) => applyState(await api.setSettings({ summarizer: e.target.value })));
 
   // Úvodné zobrazenie podľa nastavení (po štarte a po úvodnej obrazovke)
   function startView() {
@@ -1092,9 +1132,10 @@
     }
   }
 
+  // Nastavenia sú v ľavom bočnom paneli (rozšíri sa) – stránka agenta ostáva viditeľná vedľa.
   function openSettings(tab) {
     if (tab) settingsTab = tab;
-    if (webId) api.webShow(null); // stránka by inak prekryla Nastavenia
+    document.body.classList.add("side-settings");
     $("settings").hidden = false;
     renderSettings();
     // zoznamy modelov sa načítajú až teraz (a najviac raz za deň)
@@ -1103,7 +1144,8 @@
 
   function closeSettings() {
     $("settings").hidden = true;
-    afterSheetClosed();
+    document.body.classList.remove("side-settings");
+    if (!sheetOpen() && !webId) input.focus();
   }
 
   function selectSeg(container, value) {
@@ -1125,6 +1167,12 @@
       renderProviders();
     }
     if (settingsTab === "answers") {
+      const sm = $("summarizer");
+      sm.replaceChildren(
+        el("option", { value: "auto", selected: S.summarizer === "auto" }, "Zapnutá – vyhodnotí Claude (alebo prvý dostupný)"),
+        ...enabledProviders().map((p) => el("option", { value: p.id, selected: S.summarizer === p.id }, `Zapnutá – vyhodnotí ${p.name}`)),
+        el("option", { value: "off", selected: S.summarizer === "off" }, "Vypnutá – len odpovede vedľa seba"),
+      );
       if (document.activeElement !== $("system")) $("system").value = S.system;
       selectSeg($("effort"), S.effort);
       selectSeg($("send-key"), S.sendKey);
@@ -1136,7 +1184,7 @@
     if (settingsTab === "spend") renderSpend();
     if (settingsTab === "data") {
       $("version").textContent = S.version;
-      $("about").textContent = `Electron ${S.electron} · funguje od macOS 11 Big Sur`;
+      $("about-runtime").textContent = `Electron ${S.electron} · funguje od macOS 11 Big Sur`;
     }
   }
 
@@ -1336,7 +1384,7 @@
     $("addagent").hidden = true;
     addEditing = null;
     if (!$("settings").hidden) renderSettings();
-    else afterSheetClosed();
+    afterSheetClosed();
   }
 
   $("add-agent").addEventListener("click", () => openAddAgent());
@@ -1520,9 +1568,7 @@
   });
   $("open-settings").addEventListener("click", () => openSettings());
   $("close-settings").addEventListener("click", closeSettings);
-  $("settings").addEventListener("mousedown", (e) => {
-    if (e.target === $("settings")) closeSettings();
-  });
+
 
   const segHandler = (id, key, map = (v) => v) =>
     $(id).addEventListener("click", async (e) => {
@@ -1559,6 +1605,12 @@
   $("check-updates").addEventListener("click", () => api.checkUpdates());
 
   // ---------- skratky a príkazy ----------
+
+  // Sťahovanie sa zobrazuje v ľavom paneli: pri otvorení ho ukážeme a zavrieme Nastavenia.
+  document.addEventListener("dlpanel:open", () => {
+    if (!$("settings").hidden) closeSettings();
+    if (S && !S.sidebar) api.setSettings({ sidebar: true }).then(applyState);
+  });
 
   async function toggleSidebar() {
     applyState(await api.setSettings({ sidebar: !S.sidebar }));

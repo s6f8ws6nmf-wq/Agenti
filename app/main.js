@@ -2,7 +2,7 @@
 // Gemini) rozpráva priamo cez ich API. Žiadne webové stránky, žiadne
 // prihlasovanie cez prehliadač.
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, safeStorage, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, safeStorage, screen, shell } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -78,6 +78,8 @@ const DEFAULTS = {
   onboarded: false, // úvodná obrazovka (výber agentov a spôsobu pripojenia) už prebehla
   startAgent: "last", // po spustení: "last", "api" (všetci cez API) alebo id agenta cez web
   view: "api", // naposledy zobrazené: "api" alebo id agenta cez web
+  window: null, // posledná poloha a veľkosť okna { x, y, width, height, maximized }
+  summarizer: "auto", // súhrnná odpoveď z porovnania: "auto", "off" alebo id agenta
   custom: [], // pridaní agenti [{ id, name, web, api, model, color, preset }]
 };
 
@@ -176,6 +178,16 @@ function applyCustom() {
 
 const customOf = (id) => settings.custom.find((c) => c.id === id);
 
+function writeSettingsNow() {
+  clearTimeout(saveTimer);
+  try {
+    fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
+    fs.writeFileSync(settingsPath(), JSON.stringify(settings, null, 2), { mode: 0o600 });
+  } catch (err) {
+    console.error("Nastavenia sa nepodarilo uložiť:", err);
+  }
+}
+
 let saveTimer = null;
 function saveSettings() {
   clearTimeout(saveTimer);
@@ -263,6 +275,7 @@ function publicState() {
     effort: settings.effort,
     provider: settings.provider,
     startAgent: settings.startAgent,
+    summarizer: settings.summarizer,
     view: settings.view,
     onboarded: Boolean(settings.onboarded),
     sidebar: settings.sidebar,
@@ -423,7 +436,9 @@ function historyFor(conv, providerId, model, uptoIndex = conv.messages.length) {
       out.push({ role: "assistant", text: m.text, raw: m.raw && m.raw.provider === providerId && m.raw.model === model ? m.raw : null });
     } else if (m.role === "compare") {
       const ok = m.answers.filter((a) => !a.error && a.text);
+      const sum = m.summary && !m.summary.error && !m.summary.pending && m.summary.text ? m.summary : null;
       const pick =
+        (sum && (m.chosen === "summary" || !m.chosen) ? { text: sum.text } : null) ||
         ok.find((a) => a.provider === m.chosen) || ok.find((a) => a.provider === providerId) || ok[0];
       if (pick) {
         out.push({ role: "assistant", text: pick.text, raw: pick.raw && pick.raw.provider === providerId && pick.raw.model === model ? pick.raw : null });
@@ -441,7 +456,7 @@ function send(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
 }
 
-async function runAnswer(conv, providerId, target, history, msgId) {
+async function runAnswer(conv, providerId, target, history, msgId, slot = providerId) {
   // target: objekt odpovede, do ktorého sa píše (assistant správa alebo položka compare)
   const key = getKey(providerId);
   const model = target.model;
@@ -450,14 +465,14 @@ async function runAnswer(conv, providerId, target, history, msgId) {
   running.get(conv.id).add(controller);
   target.text = "";
   target.pending = true;
-  send("chat:update", { convId: conv.id, msgId: msgId, provider: providerId, patch: { pending: true, text: "" } });
+  send("chat:update", { convId: conv.id, msgId: msgId, provider: slot, patch: { pending: true, text: "", model: model || null, provider: providerId }, running: true });
 
   let pendingDelta = "";
   let flushTimer = null;
   const flush = () => {
     flushTimer = null;
     if (!pendingDelta) return;
-    send("chat:delta", { convId: conv.id, msgId: msgId, provider: providerId, delta: pendingDelta });
+    send("chat:delta", { convId: conv.id, msgId: msgId, provider: slot, delta: pendingDelta });
     pendingDelta = "";
   };
 
@@ -508,7 +523,7 @@ async function runAnswer(conv, providerId, target, history, msgId) {
     send("chat:update", {
       convId: conv.id,
       msgId: msgId,
-      provider: providerId,
+      provider: slot,
       patch: {
         pending: false,
         text: target.text,
@@ -540,7 +555,52 @@ function startCompare(conv, providerIds, uptoIndex) {
   };
   conv.messages.splice(uptoIndex, 0, msg);
   const runs = msg.answers.map((a) => () => runAnswer(conv, a.provider, a, historyFor(conv, a.provider, a.model, uptoIndex), msg.id));
-  return { msg, run: () => Promise.all(runs.map((r) => r())) };
+  return {
+    msg,
+    run: async () => {
+      await Promise.all(runs.map((r) => r()));
+      if (!msg.answers.some((a) => a.notice === "Zastavené.")) await summarize(conv, msg);
+    },
+  };
+}
+
+// ---------- súhrnná odpoveď ----------
+
+function summarizerFor(answers) {
+  if (settings.summarizer === "off") return null;
+  if (settings.summarizer !== "auto" && isEnabled(settings.summarizer)) return settings.summarizer;
+  if (isEnabled("claude")) return "claude";
+  const ok = answers.find((a) => !a.error && a.text && isEnabled(a.provider));
+  return ok ? ok.provider : PROVIDER_IDS.find(isEnabled) || null;
+}
+
+const SUMMARY_PROMPT = `Si skúsený redaktor. Používateľ položil otázku viacerým AI asistentom naraz a dostal od nich odpovede (nižšie). Tvoja úloha:
+1. Vyhodnoť odpovede – čo je správne, čo je najužitočnejšie, kde sa líšia alebo si protirečia, čo niektorá vynechala alebo uviedla nesprávne.
+2. Napíš JEDNU ucelenú, prehľadnú a čitateľnú odpoveď na pôvodnú otázku, ktorá spojí to najlepšie zo všetkých. Neopakuj to isté viackrát. Kde sa odpovede rozchádzajú, uveď správnu verziu (alebo obe s vysvetlením).
+3. Na koniec pridaj krátku časť „**Zhoda a rozdiely**" (2–4 body): v čom sa asistenti zhodli, v čom líšili, a ktorá odpoveď bola najlepšia.
+Odpovedaj v jazyku otázky. Formátuj v Markdowne (nadpisy, odrážky, tabuľky podľa potreby). Nepíš úvod typu „Tu je súhrn".`;
+
+function summaryHistory(conv, msg, providerId, model) {
+  const idx = conv.messages.indexOf(msg);
+  const history = historyFor(conv, providerId, model, idx);
+  const question = history.pop() || { role: "user", text: "", files: [] };
+  const answers = msg.answers
+    .filter((a) => !a.error && a.text)
+    .map((a) => `<odpoved asistent="${providers.byId[a.provider] ? providers.byId[a.provider].name : a.provider}">\n${a.text}\n</odpoved>`)
+    .join("\n\n");
+  question.text = `${SUMMARY_PROMPT}\n\n<otazka>\n${question.text}\n</otazka>\n\n${answers}`;
+  question.raw = null;
+  return [...history, question];
+}
+
+async function summarize(conv, msg) {
+  const ok = msg.answers.filter((a) => !a.error && a.text);
+  if (ok.length < 2) return;
+  const providerId = summarizerFor(msg.answers);
+  if (!providerId) return;
+  const model = modelFor(providerId);
+  msg.summary = { provider: providerId, model, text: "" };
+  await runAnswer(conv, providerId, msg.summary, summaryHistory(conv, msg, providerId, model), msg.id, "summary");
 }
 
 // ---------- útrata ----------
@@ -589,6 +649,7 @@ function registerIpc() {
     if (PROVIDER_IDS.includes(patch.provider)) settings.provider = patch.provider;
     if (["last", "api", ...PROVIDER_IDS].includes(patch.startAgent)) settings.startAgent = patch.startAgent;
     if (["api", ...PROVIDER_IDS].includes(patch.view)) settings.view = patch.view;
+    if (["auto", "off", ...PROVIDER_IDS].includes(patch.summarizer)) settings.summarizer = patch.summarizer;
     if (typeof patch.sidebar === "boolean") settings.sidebar = patch.sidebar;
     if (Number.isFinite(patch.budget) && patch.budget >= 0 && patch.budget < 1e6) {
       settings.budget = Math.round(patch.budget * 100) / 100;
@@ -826,6 +887,8 @@ function registerIpc() {
       const job = startSingle(conv, p, i);
       saveConv(conv, true);
       setImmediate(() => job.run());
+    } else if (msg.role === "compare" && provider === "summary") {
+      setImmediate(() => summarize(conv, msg));
     } else if (msg.role === "compare") {
       const a = msg.answers.find((x) => x.provider === provider);
       if (!a) return conv;
@@ -844,11 +907,11 @@ function registerIpc() {
   // Výber odpovede z porovnania – v rozhovore pokračuje vybraný model
   handle("chat:choose", ({ convId, msgId, provider }) => {
     const conv = getConv(convId);
-    if (!conv || !PROVIDER_IDS.includes(provider)) return conv;
+    if (!conv || !(PROVIDER_IDS.includes(provider) || provider === "summary")) return conv;
     const msg = conv.messages.find((m) => m.id === msgId && m.role === "compare");
     if (!msg) return conv;
     msg.chosen = provider;
-    conv.provider = provider;
+    if (provider !== "summary") conv.provider = provider;
     saveConv(conv, true);
     return { ...conv, running: running.has(conv.id) };
   });
@@ -1115,10 +1178,27 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// Uložená poloha okna – len ak je aspoň čiastočne na niektorej obrazovke.
+function savedBounds() {
+  const w = settings.window;
+  if (!w || ![w.width, w.height].every((n) => Number.isFinite(n) && n >= 200)) return { width: 1180, height: 820 };
+  const size = { width: Math.max(640, Math.round(w.width)), height: Math.max(480, Math.round(w.height)) };
+  if (!Number.isFinite(w.x) || !Number.isFinite(w.y)) return size;
+  const visible = screen.getAllDisplays().some(({ workArea: a }) => w.x + 100 <= a.x + a.width && w.x + size.width - 100 >= a.x && w.y >= a.y - 10 && w.y + 40 <= a.y + a.height);
+  return visible ? { ...size, x: Math.round(w.x), y: Math.round(w.y) } : size;
+}
+
+function rememberBounds() {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isFullScreen() || mainWindow.isMinimized()) return;
+  const maximized = mainWindow.isMaximized();
+  const b = maximized ? mainWindow.getNormalBounds() : mainWindow.getBounds();
+  settings.window = { x: b.x, y: b.y, width: b.width, height: b.height, maximized };
+  saveSettings();
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 820,
+    ...savedBounds(),
     minWidth: 640,
     minHeight: 480,
     title: "Agenti 2.0",
@@ -1149,7 +1229,21 @@ function createWindow() {
   wc.on("will-attach-webview", (event) => event.preventDefault());
 
   mainWindow.loadFile(path.join(__dirname, "index.html"), { query: { mac: IS_MAC ? "1" : "0" } });
-  mainWindow.once("ready-to-show", () => mainWindow.show());
+  mainWindow.once("ready-to-show", () => {
+    if (settings.window && settings.window.maximized) mainWindow.maximize();
+    mainWindow.show();
+  });
+  let boundsTimer = null;
+  const onMove = () => {
+    clearTimeout(boundsTimer);
+    boundsTimer = setTimeout(rememberBounds, 400);
+  };
+  for (const ev of ["resize", "move", "maximize", "unmaximize"]) mainWindow.on(ev, onMove);
+  mainWindow.on("close", () => {
+    clearTimeout(boundsTimer);
+    rememberBounds();
+    writeSettingsNow();
+  });
   mainWindow.on("enter-full-screen", () => wc.send("fullscreen", true));
   mainWindow.on("leave-full-screen", () => wc.send("fullscreen", false));
   mainWindow.on("closed", () => {
