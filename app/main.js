@@ -1096,6 +1096,9 @@ function registerIpc() {
     if (rect) web.layout({ x: rect.x * zoom, y: rect.y * zoom, width: rect.width * zoom, height: rect.height * zoom });
     return true;
   });
+  handle("webhistory:list", () => web.historyList());
+  handle("webhistory:remove", (key) => web.removeHistory(typeof key === "string" ? key : ""));
+  handle("web:open", ({ id, url } = {}) => (PROVIDER_IDS.includes(id) ? web.openUrl(id, String(url || "")) : null));
   handle("web:nav", ({ id, action } = {}) => (PROVIDER_IDS.includes(id) ? web.navigate(id, action) : null));
   handle("web:clear", () => web.clearData(mainWindow));
 
@@ -1369,7 +1372,7 @@ if (!app.requestSingleInstanceLock()) {
       send,
       retry: (url) => web.downloadURL(url),
     });
-    web.init({ getWindow: () => mainWindow, store, notify: send });
+    web.init({ getWindow: () => mainWindow, store, notify: send, nameOf: (id) => (providers.byId[id] ? providers.byId[id].name : "") });
     if (settings.startAgent !== "last") settings.view = settings.startAgent;
     loadIndex();
     applyAppearance();

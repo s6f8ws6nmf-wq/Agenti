@@ -136,6 +136,7 @@
     document.documentElement.style.setProperty("--fs", `${s.fontSize}px`);
     document.body.classList.toggle("no-sidebar", !s.sidebar);
     renderSpendButton();
+    if (typeof renderHist === "function") renderHist();
     renderSwitcher();
     renderComposerHint();
     if (!$("settings").hidden) renderSettings();
@@ -1748,6 +1749,102 @@
   });
   $("check-updates").addEventListener("click", () => api.checkUpdates());
 
+  // ---------- posledné rozhovory z webových verzií (a úlohy Claude Code) ----------
+
+  let webHist = [];
+  let histOpen = true;
+  let histAgent = "all"; // filter: "all", "code" alebo id agenta
+  try {
+    histOpen = localStorage.getItem("histOpen") !== "0";
+    histAgent = localStorage.getItem("histAgent") || "all";
+  } catch {
+    /* nič */
+  }
+  const remember = (k, v) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* nič */
+    }
+  };
+
+  function ago(ts) {
+    const m = Math.round((Date.now() - ts) / 60000);
+    if (m < 1) return "teraz";
+    if (m < 60) return `${m} min`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `${h} h`;
+    const d = Math.round(h / 24);
+    return d < 7 ? `${d} d` : new Date(ts).toLocaleDateString("sk-SK", { day: "numeric", month: "numeric" });
+  }
+
+  async function openHist(item) {
+    const p = providerOf(item.agent);
+    if (!p || !p.canWeb) return toast("Tento agent už nie je dostupný cez web.");
+    if (!p.on) applyState(await api.setProvider(p.id, { on: true }));
+    if (p.mode !== "web") applyState(await api.setProvider(p.id, { mode: "web" }));
+    await showWeb(p.id);
+    api.webOpen({ id: p.id, url: item.url });
+  }
+
+  function renderHist() {
+    const box = $("web-hist");
+    const known = webHist.filter((x) => providerOf(x.agent));
+    box.hidden = !known.length;
+    if (box.hidden) return;
+    $("hist-toggle").setAttribute("aria-expanded", String(histOpen));
+    // filter: Všetko · Code · agenti, ktorí majú záznamy
+    const agents = [...new Set(known.map((x) => x.agent))];
+    const hasCode = known.some((x) => x.kind === "code");
+    const opts = [["all", "Všetko"], ...(hasCode ? [["code", "Code"]] : []), ...(agents.length > 1 ? agents.map((a) => [a, nameOf(a)]) : [])];
+    if (!opts.some(([v]) => v === histAgent)) histAgent = "all";
+    const fbox = $("hist-filter");
+    fbox.hidden = !histOpen || opts.length < 2;
+    fbox.replaceChildren(
+      ...opts.map(([v, label]) =>
+        el("button", { type: "button", "aria-pressed": String(v === histAgent), title: label, onclick: () => { histAgent = v; remember("histAgent", v); renderHist(); } }, v === "all" || v === "code" ? label : glyph(v)),
+      ),
+    );
+    const list = $("hist-list");
+    list.hidden = !histOpen;
+    list.replaceChildren();
+    const q = filter.trim().toLowerCase();
+    const items = known.filter((x) => (histAgent === "all" ? true : histAgent === "code" ? x.kind === "code" : x.agent === histAgent) && (!q || (x.title || "").toLowerCase().includes(q)));
+    if (!items.length) list.append(el("li", { class: "code-empty" }, q ? "Nič sa nenašlo" : "Zatiaľ nič"));
+    for (const x of items) {
+      const title = x.title || (x.kind === "code" ? "Úloha Claude Code" : "Rozhovor bez názvu");
+      list.append(
+        el(
+          "li",
+          {},
+          el(
+            "button",
+            { type: "button", class: "code-item", title: `${nameOf(x.agent)}${x.kind === "code" ? " Code" : ""} · ${title}\n${x.url}`, onclick: () => openHist(x) },
+            glyph(x.agent),
+            el("span", { class: "t" }, title),
+            x.kind === "code" ? el("span", { class: "tag" }, "Code") : null,
+            el("span", { class: "when" }, ago(x.at)),
+          ),
+          el("button", { type: "button", class: "code-del", title: "Odstrániť zo zoznamu", "aria-label": "Odstrániť zo zoznamu", onclick: async () => { webHist = await api.removeWebHistory(x.key); renderHist(); } }, icon("trash")),
+        ),
+      );
+    }
+  }
+
+  $("hist-toggle").addEventListener("click", () => {
+    histOpen = !histOpen;
+    remember("histOpen", histOpen ? "1" : "0");
+    renderHist();
+  });
+  api.onWebHistory((list) => {
+    webHist = Array.isArray(list) ? list : [];
+    renderHist();
+  });
+  api.getWebHistory().then((list) => {
+    webHist = Array.isArray(list) ? list : [];
+    renderHist();
+  });
+
   // ---------- skratky a príkazy ----------
 
   // Sťahovanie sa zobrazuje v ľavom paneli: pri otvorení ho ukážeme a zavrieme Nastavenia.
@@ -1788,6 +1885,7 @@
   $("search").addEventListener("input", (e) => {
     filter = e.target.value;
     renderConvs();
+    renderHist();
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {

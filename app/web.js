@@ -32,8 +32,8 @@ const CHROME_BRANDS = `"Google Chrome";v="${CHROME_MAJOR}", "Chromium";v="${CHRO
 
 // Stránky agentov a ich prihlasovania – smú otvoriť okno vnútri aplikácie
 // a žiadať mikrofón či upozornenia.
-const TRUSTED = ["claude.ai", "anthropic.com", "chatgpt.com", "openai.com", "grok.com", "x.ai", "x.com", "twitter.com", "gemini.google.com", "google.com"];
-const SIGNIN = ["appleid.apple.com", "login.live.com", "login.microsoftonline.com", "accounts.google.com", "accounts.youtube.com", "auth.openai.com"];
+const TRUSTED = ["claude.ai", "claude.com", "anthropic.com", "chatgpt.com", "openai.com", "grok.com", "x.ai", "x.com", "twitter.com", "gemini.google.com", "google.com"];
+const SIGNIN = ["appleid.apple.com", "login.live.com", "login.microsoftonline.com", "accounts.google.com", "accounts.youtube.com", "auth.openai.com", "github.com"];
 
 function hostOf(url) {
   try {
@@ -177,9 +177,23 @@ function harden(contents) {
 
   // Okná prihlásenia (Google, Apple, Microsoft…) ostanú v aplikácii, ostatné
   // odkazy z odpovedí sa otvoria v systémovom prehliadači.
-  contents.setWindowOpenHandler(({ url }) => {
+  contents.setWindowOpenHandler(({ url, disposition }) => {
     if (!isInAppUrl(url) || (/^https:/i.test(url) && !isTrusted(url))) {
       openExternal(url);
+      return { action: "deny" };
+    }
+    // Odkaz „v novej karte“ na stránku agenta (napr. Claude → Code) sa otvorí priamo v paneli,
+    // nie v malom okne. Okná prihlásenia (window.open s rozmermi) ostanú ako okná.
+    const tab = disposition === "foreground-tab" || disposition === "background-tab" || disposition === "default";
+    const signin = SIGNIN.some((d) => hostMatches(hostOf(url), d)) || /^accounts\.google\./.test(hostOf(url));
+    if (tab && !signin && /^https:/i.test(url)) {
+      setImmediate(() => {
+        try {
+          contents.loadURL(url, { userAgent: userAgentFor(url) });
+        } catch {
+          /* nič */
+        }
+      });
       return { action: "deny" };
     }
     return {
@@ -206,6 +220,105 @@ function stateOf(id) {
   };
 }
 
+// ---------- posledné rozhovory z webových verzií ----------
+// Aplikácia si zapamätá rozhovory (a úlohy Claude Code), ktoré otvoríš na stránkach agentov,
+// a prevezme aj zoznam zo stránky (ich vlastný bočný panel). Zobrazia sa v ľavom paneli.
+const HISTORY = {
+  claude: [
+    { re: /^https:\/\/claude\.ai\/code\/(session_[A-Za-z0-9_-]{6,80})\/?(?:[?#].*)?$/, kind: "code" },
+    { re: /^https:\/\/claude\.ai\/chat\/([0-9a-f-]{36})\/?(?:[?#].*)?$/, kind: "chat" },
+  ],
+  chatgpt: [{ re: /^https:\/\/chatgpt\.com\/(?:g\/[A-Za-z0-9_-]+\/)?c\/([A-Za-z0-9-]{8,80})\/?(?:[?#].*)?$/, kind: "chat" }],
+  grok: [{ re: /^https:\/\/grok\.com\/(?:c|chat)\/([A-Za-z0-9-]{8,80})\/?(?:[?#].*)?$/, kind: "chat" }],
+  gemini: [{ re: /^https:\/\/gemini\.google\.com\/(?:u\/\d+\/)?app\/([0-9a-f]{8,40})\/?(?:[?#].*)?$/, kind: "chat" }],
+};
+const MAX_HISTORY = 150;
+const GENERIC_TITLES = /^(claude|claude code|chatgpt|grok|gemini|google gemini|new chat|nový chat|nová konverzácia|untitled)$/i;
+
+function cleanTitle(t, agentName) {
+  let out = String(t || "").replace(/\s+/g, " ").trim();
+  const names = ["Claude Code", "Claude", "ChatGPT", "Grok", "Google Gemini", "Gemini", agentName].filter(Boolean);
+  for (const n of names) out = out.replace(new RegExp(`\\s*[-|–·:]\\s*${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i"), "");
+  out = out.trim().slice(0, 140);
+  return GENERIC_TITLES.test(out) || (agentName && out.toLowerCase() === agentName.toLowerCase()) ? "" : out;
+}
+
+// Rozhovor na stránke agenta? → { key, kind, url }
+function matchHistory(id, url) {
+  for (const rule of HISTORY[id] || []) {
+    const m = rule.re.exec(url);
+    if (m) return { key: `${id}:${m[1]}`, kind: rule.kind, url: url.replace(/[?#].*$/, "") };
+  }
+  // pridaný agent: každá podstránka jeho webu okrem úvodnej
+  const site = SITES[id];
+  if (!site || BUILTIN_SITES[id] || !/^https:\/\//i.test(url)) return null;
+  try {
+    const u = new URL(url);
+    const home = new URL(site.url);
+    if (!hostMatches(u.hostname, home.hostname.replace(/^www\./, "")) || u.pathname.replace(/\/+$/, "") === home.pathname.replace(/\/+$/, "") || u.pathname.length < 3) return null;
+    return { key: `${id}:${u.pathname}`, kind: "chat", url: `${u.origin}${u.pathname}` };
+  } catch {
+    return null;
+  }
+}
+
+function historyList() {
+  const list = store && store.get("webHistory");
+  return Array.isArray(list) ? list : [];
+}
+function saveHistory(list) {
+  list.sort((a, b) => b.at - a.at);
+  store.set("webHistory", list.slice(0, MAX_HISTORY));
+  notify("webhistory:list", historyList());
+}
+function rememberPage(id, url, title, agentName) {
+  const hit = matchHistory(id, url);
+  if (!hit || !store) return;
+  const list = historyList();
+  const old = list.find((x) => x.key === hit.key);
+  const t = cleanTitle(title, agentName);
+  const rest = list.filter((x) => x.key !== hit.key);
+  // bez názvu (ešte sa nenačítal) zapíšeme len nový záznam, existujúci necháme tak
+  if (!t && old && Date.now() - old.at < 5000) return;
+  rest.push({ key: hit.key, agent: id, kind: hit.kind, url: hit.url, title: t || (old && old.title) || "", at: Date.now() });
+  saveHistory(rest);
+}
+async function harvestHistory(id, wc, agentName) {
+  if (!store || !HISTORY[id] || wc.isDestroyed()) return;
+  let found;
+  try {
+    found = await wc.executeJavaScript(
+      `[...document.querySelectorAll("a[href]")].slice(0, 600).map((a) => [a.href, (a.innerText || a.getAttribute("aria-label") || a.title || "").split("\\n").map((x) => x.trim()).filter(Boolean)[0] || ""])`,
+      true,
+    );
+  } catch {
+    return;
+  }
+  if (!Array.isArray(found)) return;
+  const list = historyList();
+  const now = Date.now();
+  let changed = false;
+  let n = 0;
+  for (const pair of found) {
+    if (!Array.isArray(pair)) continue;
+    const hit = matchHistory(id, String(pair[0]));
+    if (!hit) continue;
+    n += 1;
+    const title = cleanTitle(pair[1], agentName);
+    const old = list.find((x) => x.key === hit.key);
+    if (old) {
+      if (title && old.title !== title) {
+        old.title = title;
+        changed = true;
+      }
+    } else if (title) {
+      list.push({ key: hit.key, agent: id, kind: hit.kind, url: hit.url, title, at: now - n * 60000 }); // poradie ako na stránke
+      changed = true;
+    }
+  }
+  if (changed) saveHistory(list);
+}
+
 function create(id) {
   const site = SITES[id];
   const view = new WebContentsView({ webPreferences: webPrefs() });
@@ -222,6 +335,25 @@ function create(id) {
     if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
     if (activeId === id) show(id);
   });
+  {
+    const agentName = () => (options && options.nameOf ? options.nameOf(id) : "");
+    let harvestTimer = null;
+    const scheduleHarvest = () => {
+      clearTimeout(harvestTimer);
+      harvestTimer = setTimeout(() => harvestHistory(id, wc, agentName()), 2500);
+    };
+    wc.on("did-navigate", (_e, url) => {
+      rememberPage(id, url, "", agentName());
+      scheduleHarvest();
+    });
+    wc.on("did-navigate-in-page", (_e, url, isMainFrame) => {
+      if (isMainFrame === false) return;
+      rememberPage(id, url, wc.getTitle(), agentName());
+      scheduleHarvest();
+    });
+    wc.on("page-title-updated", (_e, title) => rememberPage(id, wc.getURL(), title, agentName()));
+    wc.on("did-stop-loading", scheduleHarvest);
+  }
   wc.setUserAgent(userAgentFor(site.url));
   wc.loadURL(site.url, { userAgent: userAgentFor(site.url) });
   views.set(id, view);
@@ -260,6 +392,22 @@ function layout(rect) {
   applyBounds();
 }
 
+// Otvorí adresu na stránke agenta (len rovnaká doména, napr. reláciu Claude Code).
+function openUrl(id, url) {
+  if (!SITES[id] || !/^https:\/\//i.test(url) || !hostMatches(hostOf(url), hostOf(SITES[id].url).replace(/^www\./, ""))) return null;
+  const st = show(id);
+  const view = views.get(id);
+  if (view) view.webContents.loadURL(url, { userAgent: userAgentFor(url) });
+  return st;
+}
+
+function removeHistory(key) {
+  if (!store) return [];
+  if (key === "*") store.set("webHistory", []);
+  else store.set("webHistory", historyList().filter((x) => x.key !== key));
+  return historyList();
+}
+
 function navigate(id, action) {
   const view = views.get(id);
   if (!view) return null;
@@ -275,7 +423,7 @@ async function clearData(parent) {
   const { response } = await dialog.showMessageBox(parent, {
     type: "warning",
     message: "Odhlásiť sa z webových verzií?",
-    detail: "Odhlási ťa zo stránok agentov (Claude, ChatGPT, Grok, Gemini a pridaných) v Agenti 2.0 a vymaže ich cookies, vyrovnávaciu pamäť a povolenia (mikrofón). Rozhovory cez API ostanú.",
+    detail: "Odhlási ťa zo stránok agentov (Claude, ChatGPT, Grok, Gemini a pridaných) v Agenti 2.0 a vymaže ich cookies, vyrovnávaciu pamäť, povolenia (mikrofón) a zoznam posledných rozhovorov z webu v bočnom paneli. Rozhovory cez API ostanú.",
     buttons: ["Odhlásiť", "Zrušiť"],
     defaultId: 1,
     cancelId: 1,
@@ -285,12 +433,16 @@ async function clearData(parent) {
   await ses.clearCache();
   await ses.clearAuthCache();
   if (store) store.set("webPermissions", {});
+  if (store) store.set("webHistory", []);
+  notify("webhistory:list", []);
   for (const [id, view] of views) view.webContents.loadURL(SITES[id].url, { userAgent: userAgentFor(SITES[id].url) });
   return true;
 }
 
-function init(options) {
-  getWindow = options.getWindow;
+let options = null;
+function init(opts) {
+  options = opts;
+  getWindow = opts.getWindow;
   store = options.store;
   notify = options.notify;
   installSession();
@@ -351,4 +503,4 @@ function remove(id) {
 
 const downloadURL = (url) => ses && ses.downloadURL(url);
 
-module.exports = { downloadURL, SITES, setSites, remove, ELECTRON_UA, CHROME_UA, isGoogle, userAgentFor, init, show, layout, navigate, clearData, reset, stateOf };
+module.exports = { historyList, removeHistory, openUrl, downloadURL, SITES, setSites, remove, ELECTRON_UA, CHROME_UA, isGoogle, userAgentFor, init, show, layout, navigate, clearData, reset, stateOf };

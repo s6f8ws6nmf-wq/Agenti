@@ -1,20 +1,20 @@
 {
-  "version": "2.9.0",
+  "version": "2.10.0",
   "date": "2026-12-05",
   "notes": [
-    "Zmena poradia agentov v rýchlej voľbe (Nastavenia → Modely) – potiahnutím alebo šípkami."
+    "Posledné rozhovory z webových verzií všetkých agentov a úlohy Claude Code v bočnom paneli; Claude Chat/Code sa prepína priamo v paneli."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.9.0/app.asar",
-      "sha256": "bb11f29a46c864ac8c9bf99c3614c7d7a05aeb27967cf1983d9ff9d0401706d6",
-      "size": 4161703
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.10.0/app.asar",
+      "sha256": "04182188bfb5e364eeb06a92b524b49cf17c4dd5697958713c68416a533774b3",
+      "size": 4176575
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.9.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.10.0/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }

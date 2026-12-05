@@ -20,6 +20,17 @@
           <input id="search" type="search" placeholder="Hľadať" autocomplete="off" spellcheck="false" />
         </div>
         <nav id="convs" aria-label="Rozhovory"></nav>
+        <section id="web-hist" aria-label="Posledné rozhovory na webe" hidden>
+          <div class="code-head">
+            <button type="button" class="code-toggle" id="hist-toggle" aria-expanded="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m7 5 5 5-5 5"/></svg>
+              <span>Na webe</span>
+            </button>
+            <div class="spacer"></div>
+            <div class="hist-filter" id="hist-filter" role="tablist" aria-label="Filter"></div>
+          </div>
+          <ul id="hist-list"></ul>
+        </section>
         <section id="dlpanel" aria-label="Sťahovanie" aria-hidden="true">
           <div class="dl-head">
             <h2>Sťahovanie</h2>
@@ -384,6 +395,8 @@
             <p>Bočný panel (<kbd>⌘⇧S</kbd>) s hľadaním (<kbd>⌘F</kbd>). Dvojklik premenuje rozhovor. Export do JSON v Nastavenia → Údaje.</p>
             <h3>Útrata</h3>
             <p>Dole v bočnom paneli je útrata za tento mesiac. Kliknutím otvoríš graf, rozpis podľa modelov a mesačný limit s upozornením.</p>
+            <h3>Posledné rozhovory z webu</h3>
+            <p>Rozhovory, ktoré otvoríš na stránkach agentov (Claude, ChatGPT, Grok, Gemini aj pridaných), a úlohy <b>Claude Code</b> sa zobrazia v ľavom bočnom paneli v časti <b>Na webe</b>. Aplikácia prevezme aj zoznam, ktorý ukazuje stránka agenta. Kliknutím rozhovor znova otvoríš, filtrom hore vyberieš agenta alebo len Code, hľadanie (<kbd>⌘F</kbd>) prehľadá aj názvy. Zoznam sa vymaže pri Odhlásiť sa z webových verzií.</p>
             <h3>Sťahovanie z webu</h3>
             <p>Súbory stiahnuté zo stránok agentov sa uložia do priečinka <b>Stiahnuté súbory</b>. Pri sťahovaní sa v ľavom bočnom paneli sám rozbalí zoznam <b>Sťahovanie</b> s priebehom – súbor tam pozastavíš, zrušíš, otvoríš alebo zobrazíš vo Finderi. Po dokončení sa o 10 sekúnd zbalí (ak si naň neklikol). Rozbalíš alebo zbalíš ho tlačidlom <b>Sťahovanie</b> dole v bočnom paneli alebo <kbd>⌥⌘L</kbd>.</p>
           </section>
