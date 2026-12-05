@@ -1,22 +1,22 @@
 {
-  "version": "1.5.1",
+  "version": "1.5.2",
   "date": "2026-12-05",
   "notes": [
-    "Gemini: prihlasovacia stránka Google už nedostáva upravenú identitu – prihlásenie by malo prejsť"
+    "Nová farebná ikona – tím AI agentov."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.1/app.asar",
-      "sha256": "7f83fcf39ff474c3aec0385e54659795c217da82dc4f8fa84c3b40c5e623596d",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.2/app.asar",
+      "sha256": "42e527379996d026308265f2e74e6e632fe39a1e5827e95322a7cfc4974eee20",
       "size": 60450
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.1/electron.icns",
-      "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
-      "size": 1010266
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/1.5.2/electron.icns",
+      "sha256": "273d17b13fe0cbf7c51404a20a080e9dfa2f30ad86aa878dfd92abefda9e64fa",
+      "size": 769569
     }
   ],
   "full": {

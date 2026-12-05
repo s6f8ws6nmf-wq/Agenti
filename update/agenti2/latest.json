@@ -1,22 +1,22 @@
 {
-  "version": "2.11.0",
+  "version": "2.12.0",
   "date": "2026-12-05",
   "notes": [
-    "Obľúbené v bočnom paneli: pripni si prompty a rozhovory hviezdičkou; pripnutý prompt sa vloží do poľa na písanie alebo priamo do stránky agenta."
+    "Nová farebná ikona – tím AI agentov."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.11.0/app.asar",
-      "sha256": "a609e475e15b48971fb881ec4068c471345467d3ddff2a959218628b0805b1c1",
-      "size": 4200312
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.12.0/app.asar",
+      "sha256": "24118fe0d80a9e01051620e624127f9a18dc2fd0591ebdac92c842643024c0ba",
+      "size": 4192122
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.11.0/electron.icns",
-      "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
-      "size": 1010266
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.12.0/electron.icns",
+      "sha256": "273d17b13fe0cbf7c51404a20a080e9dfa2f30ad86aa878dfd92abefda9e64fa",
+      "size": 769569
     }
   ],
   "full": {

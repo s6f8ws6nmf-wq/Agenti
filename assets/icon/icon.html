@@ -1,126 +1,46 @@
-<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
+<!doctype html><html><head><meta charset="utf-8">
 <!--
-  Zdroj ikony Agenti. Vykreslí sa v 1024×1024 (napr. Playwright screenshot s omitBackground)
-  a z toho sa robí AppIcon.icns. Symboly sú vlastné zjednodušené kresby inšpirované
-  agentmi (nie oficiálne logá): lúčovitá hviezda (Claude), štvorcípa iskra (Gemini),
-  šesťlistý uzol (ChatGPT), lomka s oblúkom (Grok).
--->
-<style>
-  html, body { margin: 0; width: 1024px; height: 1024px; background: transparent; }
-  /* Big Sur šablóna: telo 824×824 na pozícii 100,100, zaoblenie ~185, tieň dole */
-  .tile {
-    position: absolute; left: 100px; top: 100px; width: 824px; height: 824px;
-    border-radius: 185px; overflow: hidden;
-    background: radial-gradient(120% 95% at 50% 0%, #ffffff 0%, #f4f1ec 55%, #e6e1da 100%);
-    box-shadow: 0 10px 22px rgba(0,0,0,.22), 0 2px 5px rgba(0,0,0,.14);
-  }
-  .glow { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .45; }
-  .g1 { left: 40px;  top: 40px;  width: 360px; height: 360px; background: #d97757; }
-  .g2 { left: 430px; top: 40px;  width: 360px; height: 360px; background: #5b7cf0; }
-  .g3 { left: 40px;  top: 430px; width: 360px; height: 360px; background: #10a37f; }
-  .g4 { left: 430px; top: 430px; width: 360px; height: 360px; background: #9aa3ad; opacity: .3; }
-
-  /* štyri sklenené dlaždice 2×2 */
-  .cell {
-    position: absolute; width: 322px; height: 322px; border-radius: 96px;
-    background: linear-gradient(160deg, rgba(255,255,255,.80) 0%, rgba(255,255,255,.52) 55%, rgba(255,255,255,.62) 100%);
-    backdrop-filter: blur(26px) saturate(180%);
-    box-shadow:
-      inset 0 2px 0 rgba(255,255,255,.6),
-      inset 0 -2px 0 rgba(255,255,255,.12),
-      inset 0 0 0 1.5px rgba(255,255,255,.5),
-      0 0 0 1px rgba(0,0,0,.04),
-      0 14px 30px rgba(80,60,40,.16);
-    display: grid; place-items: center;
-  }
-  .c1 { left: 74px;  top: 74px; }
-  .c2 { left: 428px; top: 74px; }
-  .c3 { left: 74px;  top: 428px; }
-  .c4 { left: 428px; top: 428px; }
-  .cell svg { width: 200px; height: 200px; filter: drop-shadow(0 3px 5px rgba(0,0,0,.18)); }
-  .cell::after { /* odlesk skla */
-    content: ""; position: absolute; left: 10%; top: 4%; width: 80%; height: 38%;
-    border-radius: 90px 90px 60% 60% / 90px 90px 40% 40%;
-    background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0));
-    pointer-events: none;
-  }
-  .sheen {
-    position: absolute; inset: 0; border-radius: 185px; pointer-events: none;
-    background: linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.03) 40%, rgba(255,255,255,0) 52%);
-    box-shadow: inset 0 2px 0 rgba(255,255,255,.9), inset 0 0 0 2px rgba(0,0,0,.04);
-  }
-</style>
-</head>
-<body>
-  <div class="tile">
-    <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div><div class="glow g4"></div>
-
-    <!-- Claude: lúčovitá hviezda -->
-    <div class="cell c1">
-      <svg viewBox="-100 -100 200 200" id="claude"></svg>
-    </div>
-
-    <!-- Gemini: štvorcípa iskra -->
-    <div class="cell c2">
-      <svg viewBox="-100 -100 200 200">
-        <defs>
-          <linearGradient id="gem" x1="-80" y1="80" x2="80" y2="-80" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stop-color="#4f8bf9"/><stop offset=".55" stop-color="#7b6ff0"/><stop offset="1" stop-color="#d46fd8"/>
-          </linearGradient>
-        </defs>
-        <path fill="url(#gem)" d="M0,-92 C6,-38 38,-6 92,0 C38,6 6,38 0,92 C-6,38 -38,6 -92,0 C-38,-6 -6,-38 0,-92 Z"/>
-      </svg>
-    </div>
-
-    <!-- ChatGPT: šesťlistý uzol -->
-    <div class="cell c3">
-      <svg viewBox="-100 -100 200 200" id="gpt"></svg>
-    </div>
-
-    <!-- Grok: lomka s oblúkom -->
-    <div class="cell c4">
-      <svg viewBox="-100 -100 200 200">
-        <g fill="none" stroke="#141414" stroke-linecap="round">
-          <path stroke-width="17" d="M 46,-58 A 72 72 0 0 0 -58,46"/>
-          <path stroke-width="17" d="M 58,-34 A 72 72 0 0 1 20,62" opacity=".95"/>
-          <path stroke-width="19" d="M -70,72 L 74,-76"/>
-        </g>
-      </svg>
-    </div>
-
-    <div class="sheen"></div>
-  </div>
-
-  <script>
-    const NS = "http://www.w3.org/2000/svg";
-    // Claude: 12 zaoblených lúčov rôznej dĺžky
-    const claude = document.getElementById("claude");
-    const lens = [88, 70, 82, 66, 90, 72, 84, 68, 86, 70, 80, 74];
-    lens.forEach((len, i) => {
-      const a = (i / lens.length) * Math.PI * 2 + 0.12;
-      const l = document.createElementNS(NS, "line");
-      l.setAttribute("x1", Math.cos(a) * 14); l.setAttribute("y1", Math.sin(a) * 14);
-      l.setAttribute("x2", Math.cos(a) * len); l.setAttribute("y2", Math.sin(a) * len);
-      l.setAttribute("stroke", "#d9693f"); l.setAttribute("stroke-width", 17);
-      l.setAttribute("stroke-linecap", "round");
-      claude.append(l);
-    });
-    const dot = document.createElementNS(NS, "circle");
-    dot.setAttribute("r", 22); dot.setAttribute("fill", "#d9693f"); claude.append(dot);
-
-    // ChatGPT: šesť zaoblených článkov okolo stredu (uzol)
-    const gpt = document.getElementById("gpt");
-    for (let i = 0; i < 6; i++) {
-      const g = document.createElementNS(NS, "rect");
-      g.setAttribute("x", -22); g.setAttribute("y", -88); g.setAttribute("width", 44); g.setAttribute("height", 88);
-      g.setAttribute("rx", 22); g.setAttribute("fill", "none");
-      g.setAttribute("stroke", "#141414"); g.setAttribute("stroke-width", 13);
-      g.setAttribute("transform", `rotate(${i * 60}) translate(24 4)`);
-      gpt.append(g);
-    }
-  </script>
-</body>
-</html>
+  Zdroj ikony Agenti (od 2.12.0 / 1.5.2): tím troch AI agentov (robotov) pod iskrou na farebnom
+  prechode tyrkysová → indigo → fialová. Vykreslí sa v 1024×1024 (Playwright screenshot
+  s omitBackground) do icon-1024.png a z toho sa robí AppIcon.icns (Pillow) a app/icon.png (256 px).
+--><style>
+html,body{margin:0;width:1024px;height:1024px;background:transparent}svg{display:block}
+</style></head><body>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <linearGradient id="bg" x1="150" y1="100" x2="874" y2="924" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#6366f1"/><stop offset="1" stop-color="#a21caf"/>
+  </linearGradient>
+  <radialGradient id="hl" cx="512" cy="120" r="650" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <filter id="tile" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#000" flood-opacity=".25"/></filter>
+  <filter id="sh" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#1e0b4a" flood-opacity=".45"/></filter>
+  <clipPath id="clip"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  <linearGradient id="h1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb58a"/><stop offset="1" stop-color="#ff6a3d"/></linearGradient>
+  <linearGradient id="h2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e6ff"/></linearGradient>
+  <linearGradient id="h3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ef0c8"/><stop offset="1" stop-color="#14b886"/></linearGradient>
+  <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1b4b"/><stop offset="1" stop-color="#2e2a72"/></linearGradient>
+  <symbol id="bot" viewBox="-130 -170 260 300" overflow="visible">
+    <line x1="0" y1="-110" x2="0" y2="-150" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="0" cy="-156" r="18" fill="currentColor"/>
+    <rect x="-120" y="-110" width="240" height="210" rx="70"/>
+    <rect x="-86" y="-70" width="172" height="120" rx="48" fill="url(#face)"/>
+    <ellipse cx="-36" cy="-12" rx="15" ry="20" fill="#7ff9ff"/>
+    <ellipse cx="36" cy="-12" rx="15" ry="20" fill="#7ff9ff"/>
+    <path d="M-22 22 Q0 36 22 22" stroke="#7ff9ff" stroke-width="9" fill="none" stroke-linecap="round"/>
+  </symbol>
+</defs>
+<g filter="url(#tile)"><rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/></g>
+<g clip-path="url(#clip)"><rect x="100" y="100" width="824" height="824" fill="url(#hl)"/>
+  <circle cx="512" cy="560" r="330" fill="#fff" opacity=".08"/>
+</g>
+<!-- iskra nad hlavami -->
+<g transform="translate(745 255)" filter="url(#sh)"><path fill="#fff6c2" d="M0,-80 C6,-32 32,-6 80,0 C32,6 6,32 0,80 C-6,32 -32,6 -80,0 C-32,-6 -6,-32 0,-80 Z"/></g>
+<g transform="translate(285 270) scale(.5)"><path fill="#fff" opacity=".85" d="M0,-80 C6,-32 32,-6 80,0 C32,6 6,32 0,80 C-6,32 -32,6 -80,0 C-32,-6 -6,-32 0,-80 Z"/></g>
+<!-- tím agentov -->
+<g filter="url(#sh)">
+  <use href="#bot" x="-130" y="-170" width="260" height="300" transform="translate(292 640) scale(1.0)" fill="url(#h1)" color="#ffa27a"/>
+  <use href="#bot" x="-130" y="-170" width="260" height="300" transform="translate(732 640) scale(1.0)" fill="url(#h3)" color="#5be6b5"/>
+  <use href="#bot" x="-130" y="-170" width="260" height="300" transform="translate(512 640) scale(1.28)" fill="url(#h2)" color="#ffffff"/>
+</g>
+<rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>
+</svg></body></html>
