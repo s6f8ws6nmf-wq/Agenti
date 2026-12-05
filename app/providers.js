@@ -71,6 +71,8 @@ const PRESETS = [
   { key: "metaai", name: "Meta AI", vendor: "Meta", web: "https://www.meta.ai/", color: "#0866ff" },
   { key: "qwen", name: "Qwen", vendor: "Alibaba", web: "https://chat.qwen.ai/", api: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", keyUrl: "https://modelstudio.console.alibabacloud.com/", keyHint: "sk-…", color: "#615ced" },
   { key: "kimi", name: "Kimi", vendor: "Moonshot AI", web: "https://www.kimi.com/", api: "https://api.moonshot.ai/v1", keyUrl: "https://platform.moonshot.ai/console/api-keys", keyHint: "sk-…", color: "#1f2937" },
+  { key: "huggingface", name: "Hugging Face", vendor: "tisíce otvorených modelov", web: "https://huggingface.co/chat/", api: "https://router.huggingface.co/v1", model: "openai/gpt-oss-120b", keyUrl: "https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained", keyHint: "hf_…", color: "#ff9d00",
+    help: "Kľúč (token) vytvoríš na huggingface.co → Settings → Access Tokens → Create new token: typ Fine-grained, zaškrtni „Make calls to Inference Providers“, ulož a skopíruj (začína hf_). Mesačne je malý kredit zadarmo, potom sa platí podľa spotreby." },
   { key: "openrouter", name: "OpenRouter", vendor: "stovky modelov cez jeden kľúč", api: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys", keyHint: "sk-or-…", color: "#6467f2" },
   { key: "groq", name: "Groq", vendor: "rýchle otvorené modely", api: "https://api.groq.com/openai/v1", keyUrl: "https://console.groq.com/keys", keyHint: "gsk_…", color: "#f55036" },
   { key: "ollama", name: "Ollama", vendor: "modely na tomto Macu", api: "http://localhost:11434/v1", keyUrl: "https://ollama.com/download", keyHint: "ľubovoľný text, napr. ollama", color: "#6b7280" },
@@ -93,6 +95,7 @@ function setCustom(list) {
       color: c.color || "",
       keyUrl: c.keyUrl || "",
       keyHint: c.keyHint || "API kľúč",
+      help: c.help || "",
       defaultModel: c.model || "",
       fallbackModels: c.model ? [c.model] : [],
     });

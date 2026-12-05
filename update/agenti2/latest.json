@@ -1,20 +1,20 @@
 {
-  "version": "2.7.4",
+  "version": "2.7.5",
   "date": "2026-12-05",
   "notes": [
-    "Rýchly prepínač: webové aplikácie prvé, API posledné; kliknutie na prepínač skryje bočný panel."
+    "Hugging Face medzi agentmi na pridanie jedným klikom, s návodom na vytvorenie kľúča."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.4/app.asar",
-      "sha256": "ee4509b7e163aac47a4ca002a7ec453fc72f2f93b588086b5f56beb51970ca28",
-      "size": 4152967
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.5/app.asar",
+      "sha256": "f1215eaa528cec725b549c35511c9021541f85ed94ab02414a60be478a941e11",
+      "size": 4154614
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.4/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.7.5/electron.icns",
       "sha256": "016c205453c8ff4d889763800e2e6125a376234681b1b8b4489686f5941495d7",
       "size": 1010266
     }

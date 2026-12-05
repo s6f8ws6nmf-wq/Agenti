@@ -162,6 +162,7 @@ function sanitizeCustom(list) {
       vendor: preset ? preset.vendor : "",
       keyUrl: preset ? preset.keyUrl || "" : "",
       keyHint: preset ? preset.keyHint || "" : "",
+      help: preset ? preset.help || "" : "",
     });
     if (out.length >= MAX_CUSTOM) break;
   }
@@ -259,6 +260,7 @@ function modelFor(id) {
   if (chosen) return chosen;
   const cache = settings.modelCache[id];
   const p = providers.byId[id];
+  if (p.custom && p.defaultModel) return p.defaultModel; // model zadaný pri pridaní agenta
   return providers.pickDefault(id, cache && cache.ids) || p.defaultModel || "";
 }
 
@@ -283,7 +285,7 @@ function publicState() {
     monthCost: usage.monthTotal(settings.prices),
     encryption: safeStorage.isEncryptionAvailable(),
     rekey: (settings.migratedKeys || []).filter((id) => PROVIDER_IDS.includes(id) && !hasKey(id)),
-    presets: providers.PRESETS.map((x) => ({ key: x.key, name: x.name, vendor: x.vendor, web: x.web || "", api: x.api || "", model: x.model || "", color: x.color })),
+    presets: providers.PRESETS.map((x) => ({ key: x.key, name: x.name, vendor: x.vendor, web: x.web || "", api: x.api || "", model: x.model || "", color: x.color, help: x.help || "" })),
     providers: providers.PROVIDERS.map((p) => ({
       id: p.id,
       name: p.name,
@@ -295,6 +297,7 @@ function publicState() {
       webUrl: p.custom ? p.web : "",
       apiUrl: p.custom ? p.base : "",
       customModel: p.custom ? p.defaultModel : "",
+      help: p.help || "",
       keyUrl: p.keyUrl,
       keyHint: p.keyHint,
       hasKey: hasKey(p.id),

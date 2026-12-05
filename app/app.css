@@ -640,3 +640,6 @@ html.mac #setup { -webkit-app-region: drag; }
 .problem b { color: var(--ink); font-weight: 600; }
 .problem > span:not(.g) { color: var(--danger); }
 .problem .link { font-size: 12px; }
+
+.add-ready { margin: 0 0 12px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ok) 12%, transparent); font-size: 12.5px; }
+.key-help { grid-column: 2 / 3; color: var(--muted); font-size: 12px; line-height: 1.45; }

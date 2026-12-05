@@ -1169,9 +1169,10 @@
           };
           save.addEventListener("click", doSave);
           inp.addEventListener("keydown", (e) => e.key === "Enter" && doSave());
+          if (p.help) card.append(el("p", { class: "setup-note" }, p.help));
           card.append(el("div", { class: "setup-key" }, inp, save));
           if (setupKeyErr[p.id]) card.append(el("p", { class: "setup-note err" }, setupKeyErr[p.id]));
-          if (p.keyUrl) card.append(el("button", { class: "link setup-link", type: "button", onclick: () => api.openExternal(p.keyUrl) }, `Získať API kľúč u ${p.vendor} ↗`));
+          if (p.keyUrl) card.append(el("button", { class: "link setup-link", type: "button", onclick: () => api.openExternal(p.keyUrl) }, `Získať API kľúč – ${p.custom ? p.name : p.vendor} ↗`));
           if (focused === p.id) setTimeout(() => inp.focus());
         }
       } else {
@@ -1360,10 +1361,11 @@
         };
         save.addEventListener("click", doSave);
         inp.addEventListener("keydown", (e) => e.key === "Enter" && doSave());
+        if (p.help) body.append(el("span"), el("div", { class: "key-help" }, p.help), el("span"));
         body.append(el("label", {}, "API kľúč"), inp, save);
         if (keyErrors[p.id]) body.append(el("div", { class: "err" }, keyErrors[p.id]));
         const links = el("div", { class: "links" });
-        if (p.keyUrl) links.append(el("button", { class: "link", type: "button", onclick: () => api.openExternal(p.keyUrl) }, `Získať kľúč u ${p.vendor} ↗`));
+        if (p.keyUrl) links.append(el("button", { class: "link", type: "button", onclick: () => api.openExternal(p.keyUrl) }, `Získať kľúč – ${p.custom ? p.name : p.vendor} ↗`));
         if (p.hasKey) links.append(el("button", { class: "link", type: "button", onclick: () => { delete keyDrafts[p.id]; delete keyErrors[p.id]; renderProviders(); } }, "Zrušiť"));
         body.append(el("span"), links);
         if (focusedId === p.id) setTimeout(() => inp.focus());
@@ -1460,6 +1462,7 @@
     $("add-web").value = src.web || "";
     $("add-api").value = src.api || "";
     $("add-model").value = src.model || "";
+    $("add-ready").hidden = !(preset && preset.key) || Boolean(addEditing);
     $("add-back").textContent = addEditing ? "Zrušiť" : "Späť";
     $("add-save").textContent = addEditing ? "Uložiť" : "Pridať";
     setTimeout(() => $("add-name").focus());

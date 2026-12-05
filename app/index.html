@@ -286,6 +286,7 @@
             <div class="preset-grid" id="preset-grid"></div>
           </div>
           <form id="add-form" class="add-form" autocomplete="off" novalidate>
+            <p class="add-ready" id="add-ready" hidden>Všetko je vyplnené – stačí kliknúť <b>Pridať</b>. Potom agenta nájdeš v zozname a vložíš mu API kľúč.</p>
             <div class="field">
               <label for="add-name">Názov</label>
               <input class="text" id="add-name" maxlength="40" placeholder="Napr. Môj asistent" />
@@ -368,7 +369,7 @@
             </div>
             <p class="small">Prepnúť môžeš kedykoľvek v Nastavenia → Modely. API kľúč aj prihlásenie na webe ostanú uložené.</p>
             <h3>Ďalší a vlastní agenti</h3>
-            <p>Nastavenia → Modely → <b>+ Pridať agenta</b>. Vyber zo známych (Perplexity, Le Chat, DeepSeek, Copilot, Meta AI, Qwen, Kimi, OpenRouter, Groq, Ollama) alebo zvoľ <b>Vlastný</b> a zadaj webovú adresu, API adresu kompatibilnú s OpenAI (končí zvyčajne <code>/v1</code>), alebo obe. Lokálne modely (Ollama, LM Studio) fungujú cez <code>http://localhost</code>. Pridaného agenta upravíš alebo odstrániš priamo v jeho karte.</p>
+            <p>Nastavenia → Modely → <b>+ Pridať agenta</b>. Vyber zo známych (Perplexity, Le Chat, DeepSeek, Copilot, Meta AI, Qwen, Kimi, Hugging Face, OpenRouter, Groq, Ollama) – adresy sa vyplnia samy, klikneš Pridať a vložíš kľúč – alebo zvoľ <b>Vlastný</b> a zadaj webovú adresu, API adresu kompatibilnú s OpenAI (končí zvyčajne <code>/v1</code>), alebo obe. Lokálne modely (Ollama, LM Studio) fungujú cez <code>http://localhost</code>. Pridaného agenta upravíš alebo odstrániš priamo v jeho karte.</p>
           </section>
           <section data-help="features" hidden>
             <h3>Prílohy (API)</h3>
