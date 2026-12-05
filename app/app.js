@@ -251,6 +251,21 @@
     const webs = webProviders();
     sw.hidden = webs.length === 0;
     if (sw.hidden) return;
+    for (const p of webs) {
+      const idx = S.providers.indexOf(p) + 1;
+      const b = el(
+        "button",
+        { type: "button", class: "web", "aria-pressed": String(p.id === webId), title: `${p.name} · web ${p.site}${idx <= 9 ? ` (${MOD}${idx})` : ""}` },
+        glyph(p.id),
+        el("span", { class: "n" }, p.name),
+      );
+      b.addEventListener("click", () => {
+        collapseSide();
+        selectProvider(p.id);
+      });
+      sw.append(b);
+    }
+    // webové aplikácie prvé, agenti cez API na konci
     if (apis.length) {
       const b = el(
         "button",
@@ -263,20 +278,18 @@
         el("span", { class: "stack" }, ...apis.map((p) => glyph(p.id))),
         el("span", { class: "n" }, "API"),
       );
-      b.addEventListener("click", () => selectApi());
+      b.addEventListener("click", () => {
+        collapseSide();
+        selectApi();
+      });
       sw.append(b);
     }
-    for (const p of webs) {
-      const idx = S.providers.indexOf(p) + 1;
-      const b = el(
-        "button",
-        { type: "button", class: "web", "aria-pressed": String(p.id === webId), title: `${p.name} · web ${p.site}${idx <= 9 ? ` (${MOD}${idx})` : ""}` },
-        glyph(p.id),
-        el("span", { class: "n" }, p.name),
-      );
-      b.addEventListener("click", () => selectProvider(p.id));
-      sw.append(b);
-    }
+  }
+
+  // Kliknutie na rýchly prepínač skryje bočný panel (aj s Nastaveniami).
+  async function collapseSide() {
+    if (!$("settings").hidden) return closeSettings(true);
+    if (S && S.sidebar) applyState(await api.setSettings({ sidebar: false }));
   }
 
   function selectApi() {
