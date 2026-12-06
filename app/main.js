@@ -22,8 +22,9 @@ const MODEL_CACHE_MS = 24 * 60 * 60 * 1000;
 
 if (process.env.AGENTI_USERDATA) app.setPath("userData", process.env.AGENTI_USERDATA);
 
-// Agenti 2.0 má vlastný priečinok s údajmi („Agenti 2.0“), oddelený od pôvodnej
-// aplikácie Agenti. Rozhovory, prehľad útraty a nastavenia z verzií 2.0–2.1
+// Agenti (predtým „Agenti 2.0“) majú vlastný priečinok s údajmi („Agenti 2.0“ – interný názov
+// sa nemení, aby ostali údaje aj kľúče v Kľúčenke), oddelený od aplikácie Agenti Lite
+// (predtým „Agenti“, priečinok „Agenti“). Rozhovory, prehľad útraty a nastavenia z verzií 2.0–2.1
 // (ktoré bežali pod menom „Agenti“) sa pri prvom spustení skopírujú.
 // API kľúče nie: sú zašifrované kľúčom Kľúčenky pôvodnej aplikácie.
 function migrateFromAgenti() {
@@ -1247,20 +1248,20 @@ function buildMenu() {
     ...(IS_MAC
       ? [
           {
-            label: "Agenti 2.0",
+            label: "Agenti",
             submenu: [
-              { label: "O aplikácii Agenti 2.0", click: () => command("about") },
+              { label: "O aplikácii Agenti", click: () => command("about") },
               { label: "Skontrolovať aktualizácie…", click: () => updater.check(true) },
               { type: "separator" },
               { label: "Nastavenia…", accelerator: "Cmd+,", click: () => command("settings") },
               { type: "separator" },
               { role: "services", label: "Služby" },
               { type: "separator" },
-              { role: "hide", label: "Skryť Agenti 2.0" },
+              { role: "hide", label: "Skryť Agenti" },
               { role: "hideOthers", label: "Skryť ostatné" },
               { role: "unhide", label: "Zobraziť všetko" },
               { type: "separator" },
-              { role: "quit", label: "Ukončiť Agenti 2.0" },
+              { role: "quit", label: "Ukončiť Agenti" },
             ],
           },
         ]
@@ -1316,13 +1317,13 @@ function buildMenu() {
       role: "help",
       label: "Pomoc",
       submenu: [
-        { label: "Pomocník Agenti 2.0", accelerator: "CmdOrCtrl+Shift+/", click: () => command("help") },
+        { label: "Pomocník Agenti", accelerator: "CmdOrCtrl+Shift+/", click: () => command("help") },
         { label: "Klávesové skratky", click: () => command("shortcuts") },
         { label: "Riešenie problémov", click: () => command("trouble") },
         { type: "separator" },
         { label: "Stránka projektu", click: () => openExternalSafe("https://github.com/s6f8ws6nmf-wq/Agenti") },
         { label: "Nahlásiť problém…", click: () => openExternalSafe("https://github.com/s6f8ws6nmf-wq/Agenti/issues/new") },
-        ...(IS_MAC ? [] : [{ type: "separator" }, { label: "O aplikácii Agenti 2.0", click: () => command("about") }]),
+        ...(IS_MAC ? [] : [{ type: "separator" }, { label: "O aplikácii Agenti", click: () => command("about") }]),
       ],
     },
   ];
@@ -1352,7 +1353,7 @@ function createWindow() {
     ...savedBounds(),
     minWidth: 640,
     minHeight: 480,
-    title: "Agenti 2.0",
+    title: "Agenti",
     show: false,
     ...(IS_MAC
       ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 18 }, vibrancy: "sidebar", visualEffectState: "followWindow", backgroundColor: "#00000000" }
@@ -1433,7 +1434,7 @@ if (!app.requestSingleInstanceLock()) {
     buildMenu();
     createWindow();
     app.setAboutPanelOptions({
-      applicationName: "Agenti 2.0",
+      applicationName: "Agenti",
       applicationVersion: app.getVersion(),
       copyright: "Claude · ChatGPT · Grok · Gemini",
     });

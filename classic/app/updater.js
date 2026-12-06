@@ -1,4 +1,4 @@
-// Automatické aktualizácie Agenti.
+// Automatické aktualizácie Agenti Lite (predtým Agenti).
 //
 // Aplikácia nie je podpísaná certifikátom Apple, takže vstavaný Squirrel.Mac
 // nefunguje. Preto sa aktualizuje sama: stiahne z GitHubu malý manifest
@@ -85,16 +85,16 @@ function locationProblem() {
   const bundle = bundlePath();
   if (!bundle.endsWith(".app")) return "Aplikácia nebeží z .app balíka.";
   if (bundle.includes("/AppTranslocation/")) {
-    return "macOS spustil Agenti z dočasného umiestnenia. Presuň aplikáciu do priečinka Aplikácie a otvor ju znova.";
+    return "macOS spustil Agenti Lite z dočasného umiestnenia. Presuň aplikáciu do priečinka Aplikácie a otvor ju znova.";
   }
   if (bundle.startsWith("/Volumes/")) {
-    return "Agenti beží priamo z disku alebo obrazu DMG. Presuň aplikáciu do priečinka Aplikácie.";
+    return "Agenti Lite beží priamo z disku alebo obrazu DMG. Presuň aplikáciu do priečinka Aplikácie.";
   }
   try {
     ofs.accessSync(path.join(bundle, "Contents", "Resources"), ofs.constants.W_OK);
     ofs.accessSync(path.join(bundle, "Contents", "Info.plist"), ofs.constants.W_OK);
   } catch {
-    return "Do priečinka s aplikáciou sa nedá zapisovať. Presuň Agenti do priečinka Aplikácie.";
+    return "Do priečinka s aplikáciou sa nedá zapisovať. Presuň Agenti Lite do priečinka Aplikácie.";
   }
   return null;
 }
@@ -173,7 +173,7 @@ async function offer(manifest, manual) {
   if (!canPatchInPlace(manifest)) {
     const { response } = await dialog.showMessageBox(parent, {
       type: "info",
-      message: `Je dostupná nová verzia Agenti ${manifest.version}`,
+      message: `Je dostupná nová verzia Agenti Lite ${manifest.version}`,
       detail: `${detail}\n\nTáto verzia sa musí stiahnuť celá.`,
       buttons: ["Stiahnuť", "Neskôr", "Preskočiť túto verziu"],
       defaultId: 0,
@@ -189,7 +189,7 @@ async function offer(manifest, manual) {
     if (manual) {
       await dialog.showMessageBox(parent, {
         type: "warning",
-        message: `Je dostupná nová verzia Agenti ${manifest.version}`,
+        message: `Je dostupná nová verzia Agenti Lite ${manifest.version}`,
         detail: `${problem}\n\nPotom sa bude aktualizovať automaticky.`,
         buttons: ["OK"],
       });
@@ -199,8 +199,8 @@ async function offer(manifest, manual) {
 
   const { response } = await dialog.showMessageBox(parent, {
     type: "info",
-    message: `Je dostupná nová verzia Agenti ${manifest.version}`,
-    detail: `${detail}\n\nAktualizácia trvá pár sekúnd, potom sa Agenti reštartuje.`,
+    message: `Je dostupná nová verzia Agenti Lite ${manifest.version}`,
+    detail: `${detail}\n\nAktualizácia trvá pár sekúnd, potom sa Agenti Lite reštartuje.`,
     buttons: ["Aktualizovať a reštartovať", "Neskôr", "Preskočiť túto verziu"],
     defaultId: 0,
     cancelId: 1,
@@ -238,7 +238,7 @@ async function check(manual = false) {
       if (manual) {
         await dialog.showMessageBox(getWindow() || undefined, {
           type: "info",
-          message: "Agenti je aktuálny",
+          message: "Agenti Lite je aktuálna",
           detail: `Máš najnovšiu verziu ${app.getVersion()}.`,
           buttons: ["OK"],
         });

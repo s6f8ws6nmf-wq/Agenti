@@ -608,7 +608,7 @@ function buildMenu() {
   });
   const template = [
     {
-      label: "Agenti",
+      label: "Agenti Lite",
       submenu: [
         ...agentItems,
         { type: "separator" },
@@ -629,11 +629,11 @@ function buildMenu() {
           },
         },
         { type: "separator" },
-        { role: "hide", label: "Skryť Agenti" },
+        { role: "hide", label: "Skryť Agenti Lite" },
         { role: "hideOthers", label: "Skryť ostatné" },
         { role: "unhide", label: "Zobraziť všetky" },
         { type: "separator" },
-        { role: "quit", label: "Ukončiť Agenti" },
+        { role: "quit", label: "Ukončiť Agenti Lite" },
       ],
     },
     {

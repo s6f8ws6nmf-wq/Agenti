@@ -1,4 +1,4 @@
-// Agenti 2.0 – logika okna.
+// Agenti (predtým Agenti 2.0) – logika okna.
 (() => {
   const api = window.agenti;
   const $ = (id) => document.getElementById(id);
@@ -455,7 +455,7 @@
     wrap.append(glyphs);
     if (!list.length) {
       wrap.append(
-        el("h1", {}, "Vitaj v Agenti 2.0"),
+        el("h1", {}, "Vitaj v Agenti"),
         el("p", {}, "Agentov používaš cez ich webové stránky (prepínač hore). Pre vlastné rozhranie s porovnaním odpovedí a prílohami pridaj API kľúč."),
         el("button", { class: "btn primary", type: "button", onclick: () => openSettings("models") }, "Pridať API kľúč"),
       );
@@ -1376,7 +1376,7 @@
   function renderProviders() {
     const rk = $("rekey");
     rk.hidden = !(S.rekey && S.rekey.length);
-    if (!rk.hidden) rk.textContent = `Agenti 2.0 má teraz vlastné údaje oddelené od pôvodnej aplikácie Agenti. Rozhovory sa preniesli, API kľúče z bezpečnostných dôvodov nie – vlož znova: ${S.rekey.map(nameOf).join(", ")}.`;
+    if (!rk.hidden) rk.textContent = `Agenti majú vlastné údaje oddelené od aplikácie Agenti Lite. Rozhovory sa preniesli, API kľúče z bezpečnostných dôvodov nie – vlož znova: ${S.rekey.map(nameOf).join(", ")}.`;
     const list = $("provider-list");
     const focusedId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.keyFor : null;
     list.replaceChildren();

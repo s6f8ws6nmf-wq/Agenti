@@ -1,16 +1,17 @@
-# Agenti a Agenti 2.0
+# Agenti a Agenti Lite
 
 <img src="assets/icon/icon-1024.png" width="128" align="right" alt="Ikona Agenti">
 
 Dve samostatné aplikácie pre macOS Big Sur (11) a novšie, Intel aj Apple Silicon (Electron 37).
-Obe majú rovnakú ikonu a **môžu byť nainštalované naraz** – každá má vlastné údaje a aktualizácie.
+**Môžu byť nainštalované naraz** – každá má vlastné údaje, ikonu a aktualizácie.
 
-| | **Agenti** | **Agenti 2.0** |
+| | **Agenti** | **Agenti Lite** |
 |---|---|---|
-| Čo to je | webové stránky Claude, Grok, ChatGPT a Gemini v jednom okne | každý agent cez web alebo cez API, vlastné rozhranie s porovnaním a prílohami |
-| Prihlásenie | tvoj bežný účet (predplatné Pro / Plus …) | web: tvoj účet · API: kľúč, platí sa podľa spotreby |
-| Apple Silicon | [Agenti pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-AppleSilicon.zip) | [Agenti 2.0 pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.3.1-AppleSilicon.zip) |
-| Intel | [Agenti pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-1.1.0-Intel.zip) | [Agenti 2.0 pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.3.1-Intel.zip) |
+| Predtým | Agenti 2.0 | Agenti (1.x) |
+| Čo to je | každý agent cez web alebo cez API, súhrnná odpoveď od všetkých, obľúbené, sťahovanie, ďalší agenti | webové stránky Claude, Grok, ChatGPT a Gemini v jednom okne – jednoducho |
+| Prihlásenie | web: tvoj účet · API: kľúč, platí sa podľa spotreby | tvoj bežný účet (predplatné Pro / Plus …) |
+| Apple Silicon | [Agenti pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-2.16.0-AppleSilicon.zip) | [Agenti Lite pre Apple Silicon](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-Lite-1.6.0-AppleSilicon.zip) |
+| Intel | [Agenti pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-2.16.0-Intel.zip) | [Agenti Lite pre Intel](https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-Lite-1.6.0-Intel.zip) |
 
 Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
@@ -24,34 +25,37 @@ Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
    ```
 
    ```bash
-   xattr -cr "/Applications/Agenti 2.0 (Apple Silicon).app"
+   xattr -cr "/Applications/Agenti Lite (Apple Silicon).app"
    ```
 
-**Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.7**
-(nová farebná ikona, prihlásenie do Gemini, Nastavenia s krížikom).
-**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.15.0**.
+### Premenovanie (december 2026)
+
+**Agenti 2.0** sa teraz volá **Agenti** a pôvodná **Agenti** (1.x) sa volá **Agenti Lite**.
+Nainštalované appky sa aktualizujú samy ako doteraz – nové meno uvidíš v okne, ponukách aj v dialógoch.
+Názov súboru v Aplikáciách a v hornej lište macOS sa zmení až s novou verziou zhora:
+stiahni ju, starú appku vymaž a novú pretiahni do Aplikácií. **Rozhovory, nastavenia, prihlásenia aj API kľúče
+ostávajú** – interné údaje aplikácií sa nemenia. Starú appku môžeš aj len premenovať vo Finderi.
 
 **Mal si nainštalovanú Agenti 2.0.x alebo 2.1.x pod názvom „Agenti“?** Tá sa už neaktualizuje.
-Vymaž ju a stiahni si obe aplikácie zhora. Agenti 2.0 pri prvom spustení prevezme rozhovory
+Vymaž ju a stiahni si aplikácie zhora. Agenti pri prvom spustení prevezmú rozhovory
 a prehľad útraty; API kľúče treba z bezpečnostných dôvodov vložiť znova.
 
-## Agenti 1.5.7
+## Agenti Lite 1.6.0
 
-Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepínanie v menu **Agenti** (⌘1–⌘4).
+Predtým **Agenti** (1.x) – webové stránky agentov, prepínanie v menu aplikácie (⌘1–⌘4).
 
-- **Gemini – prihlásenie do Google funguje.** Na stránkach Google sa Agenti predstaví svojou skutočnou
+- **Nové meno: Agenti Lite** a pôvodná biela ikona (štyri sklenené dlaždice so symbolmi agentov).
+- **Gemini – prihlásenie do Google funguje.** Na stránkach Google sa Agenti Lite predstaví svojou skutočnou
   identitou (Electron, vrátane pravých Client Hints). Google odmieta prehliadače, ktoré predstierajú
   iný prehliadač (Chrome, Firefox), skutočnú identitu Electronu akceptuje.
-  Ostatné stránky (Claude, ChatGPT, Grok) ostávajú ako v 1.1.0.
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
-- **Nová oranžová ikona** v štýle TC Logger – biela karta s tímom troch farebných AI agentov (rovnaká ako Agenti 2.0, od 1.5.7).
 
-## Agenti 2.0 (2.15.0)
+## Agenti 2.16.0 (predtým Agenti 2.0)
 
 ### Ako začať
 
 Pri prvom spustení sa otvoria **Nastavenia → Modely**. Ku každému modelu, ktorý chceš používať,
-vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke macOS:
+vlož API kľúč. Agenti ho overia a uloží zašifrovaný v Kľúčenke macOS:
 
 | Model | Kde získať API kľúč |
 |---|---|
@@ -62,6 +66,11 @@ vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke ma
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+### Novinky v 2.16.0
+
+- **Nové meno: Agenti** (predtým Agenti 2.0). Rozhovory, nastavenia aj API kľúče ostávajú.
+- Nová verzia na stiahnutie (2.16.0) – už sa nemusí po inštalácii aktualizovať z 2.3.1.
 
 ### Novinky v 2.15.0
 
@@ -317,13 +326,13 @@ vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke ma
 
 | Cesta | Čo obsahuje |
 | --- | --- |
-| `classic/app/` | Agenti (webové stránky) – `main.js`, `security.js` (identita pre Google), `settings.html`, `updater.js` |
-| `app/` | Agenti 2.0 – `main.js`, `providers.js` (API), `usage.js` (útrata), `index.html`, `app.js`, `updater.js` |
+| `classic/app/` | Agenti Lite (predtým Agenti 1.x, webové stránky) – `main.js`, `security.js` (identita pre Google), `settings.html`, `updater.js` |
+| `app/` | Agenti (predtým Agenti 2.0) – `main.js`, `providers.js` (API), `usage.js` (útrata), `index.html`, `app.js`, `updater.js` |
 | `extras/classic/`, `extras/agenti2/` | súbory pribalené do ZIPu (návod, spúšťač) |
-| `assets/icon/` | spoločná ikona (`AppIcon.icns`) |
+| `assets/icon/` | ikona Agenti (`AppIcon.icns`); `assets/icon/lite/` – ikona Agenti Lite |
 | `scripts/release.js` | vydanie novej verzie jednej z aplikácií |
-| `update/latest.json` | aktualizácie Agenti |
-| `update/agenti2/latest.json` | aktualizácie Agenti 2.0 |
+| `update/latest.json` | aktualizácie Agenti Lite |
+| `update/agenti2/latest.json` | aktualizácie Agenti |
 | `download/` | ZIPy na stiahnutie (Git LFS) |
 
 ## Vydanie novej verzie

@@ -1,26 +1,26 @@
 {
-  "version": "2.15.0",
+  "version": "2.16.0",
   "date": "2026-12-06",
   "notes": [
-    "Rýchle prepínanie: 4 naposledy otvorené rozhovory z webu (obľúbené prednostne) ostávajú v pamäti a zobrazia sa okamžite bez nového načítania."
+    "Agenti 2.0 sa teraz volá Agenti. Rozhovory, nastavenia aj API kľúče ostávajú."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.15.0/app.asar",
-      "sha256": "dfade93651fbfb153284b02e9979d9db23efdc6af48e45f252481282d6f2632e",
-      "size": 4190222
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.16.0/app.asar",
+      "sha256": "1620ccba26637701a24eb16490ce586967bd579e520dfdd8af7d2c8a0d307d0d",
+      "size": 4190318
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.15.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.16.0/electron.icns",
       "sha256": "bb21e57ec80d87b3bd3c0bb5556a3901032b016798b60644edf14fd1f8291f49",
       "size": 428501
     }
   ],
   "full": {
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.3.1-AppleSilicon.zip",
-    "x64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti2-2.3.1-Intel.zip"
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-2.16.0-AppleSilicon.zip",
+    "x64": "https://github.com/s6f8ws6nmf-wq/Agenti/raw/main/download/Agenti-2.16.0-Intel.zip"
   }
 }

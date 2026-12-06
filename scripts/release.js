@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Vydanie novej verzie jednej z dvoch aplikácií.
 //
-//   Agenti (pôvodná, webové stránky agentov):
+//   Agenti Lite (predtým Agenti 1.x – webové stránky agentov):
 //     node scripts/release.js classic --patch-only --notes "Čo je nové"
 //
-//   Agenti 2.0 (vlastné rozhranie, modely cez API):
+//   Agenti (predtým Agenti 2.0 – vlastné rozhranie, web aj API):
 //     node scripts/release.js agenti2 --base "/cesta/k/Agenti" --notes "Čo je nové"
 //     node scripts/release.js agenti2 --patch-only --notes "Oprava"
 //
@@ -28,8 +28,11 @@ const ROOT = path.resolve(__dirname, "..");
 
 const TARGETS = {
   // pôvodný kanál update/latest.json – čítajú ho všetky nainštalované Agenti 1.x
-  classic: { appDir: "classic/app", channel: "", bundleName: "Agenti", bundleId: "app.agenti.window", zipPrefix: "Agenti", extras: "extras/classic" },
-  agenti2: { appDir: "app", channel: "agenti2", bundleName: "Agenti 2.0", bundleId: "app.agenti.v2", zipPrefix: "Agenti2", extras: "extras/agenti2" },
+  // Názvy: „Agenti Lite“ (predtým Agenti 1.x) a „Agenti“ (predtým Agenti 2.0). Identifikátory
+  // (bundleId), kanály aktualizácií a interné názvy (productName → priečinok s údajmi a Kľúčenka)
+  // ostávajú pôvodné, aby nainštalované appky ďalej fungovali a nestratili údaje ani kľúče.
+  classic: { appDir: "classic/app", channel: "", bundleName: "Agenti Lite", bundleId: "app.agenti.window", zipPrefix: "Agenti-Lite", extras: "extras/classic", icon: "assets/icon/lite/AppIcon.icns" },
+  agenti2: { appDir: "app", channel: "agenti2", bundleName: "Agenti", bundleId: "app.agenti.v2", zipPrefix: "Agenti", extras: "extras/agenti2", icon: "assets/icon/AppIcon.icns" },
 };
 // Jazyky Chromia, ktoré ostanú (ostatné len zaberajú miesto)
 const KEEP_LOCALES = new Set(["en.lproj", "en_GB.lproj", "sk.lproj", "cs.lproj", "Base.lproj"]);
@@ -95,7 +98,7 @@ const asarPath = path.join(dist, "app.asar");
 execFileSync("npx", ["--yes", "@electron/asar@3.4.1", "pack", stage, asarPath], { stdio: "inherit" });
 const asar = fs.readFileSync(asarPath);
 const headerHash = sha256(asar.subarray(16, 16 + asar.readUInt32LE(12)).toString());
-const icon = fs.readFileSync(path.join(ROOT, "assets", "icon", "AppIcon.icns"));
+const icon = fs.readFileSync(path.join(ROOT, target.icon)); // Agenti: oranžová, Agenti Lite: pôvodná biela
 
 // 2) .app balíky a ZIPy
 const downloads = path.join(ROOT, "download");

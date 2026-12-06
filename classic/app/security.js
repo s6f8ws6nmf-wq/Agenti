@@ -144,7 +144,7 @@ function installPermissions(ses, store) {
         .showMessageBox({
           type: "question",
           message: `${hostOf(origin)} chce použiť ${what}.`,
-          detail: "Voľbu si Agenti zapamätá. Zmeniť ju môžeš v menu Agenti → Vymazať údaje prehliadača.",
+          detail: "Voľbu si Agenti Lite zapamätá. Zmeniť ju môžeš v menu aplikácie → Vymazať údaje prehliadača.",
           buttons: ["Povoliť", "Zakázať"],
           defaultId: 0,
           cancelId: 1,

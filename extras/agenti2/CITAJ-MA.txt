@@ -1,27 +1,27 @@
-Agenti 2.0
-Claude, ChatGPT, Grok a Gemini v jednom rýchlom okne – priamo cez ich API.
+Agenti
+Claude, ChatGPT, Grok, Gemini a ďalší AI agenti v jednom okne – cez ich webové stránky
+(prihlásiš sa svojím účtom) alebo priamo cez API kľúč so súhrnnou odpoveďou od všetkých.
 macOS Big Sur (11) a novšie, Intel aj Apple Silicon.
 
-1. Dvojklik na „Otvor Agenti 2.0.command“.
+1. Dvojklik na „Otvor Agenti.command“.
 2. Appku pretiahni do Aplikácií (inak sa nebude vedieť sama aktualizovať).
 3. Prvýkrát: pravý klik → Otvoriť → Otvoriť.
 4. Ak macOS povie, že je aplikácia poškodená:
-   xattr -cr "/Applications/Agenti 2.0 (Apple Silicon).app"
+   xattr -cr "/Applications/Agenti (Apple Silicon).app"
    alebo
-   xattr -cr "/Applications/Agenti 2.0 (Intel).app"
+   xattr -cr "/Applications/Agenti (Intel).app"
 
-Začiatok: v Nastaveniach (⌘,) vlož API kľúče k modelom, ktoré chceš používať:
-  Claude  – platform.claude.com → API keys
-  ChatGPT – platform.openai.com → API keys
-  Grok    – console.x.ai
-  Gemini  – aistudio.google.com → Get API key
-Kľúče sa ukladajú zašifrované v Kľúčenke macOS. API sa platí podľa spotreby,
+Pri prvom spustení vyberieš agentov a pri každom, či ho chceš cez web alebo cez API kľúč.
+API kľúče sa ukladajú zašifrované v Kľúčenke macOS. API sa platí podľa spotreby,
 oddelene od predplatného Claude Pro, ChatGPT Plus a pod.
 
 Skratky:
-  ⌘N  nový rozhovor          ⌘1–⌘4  Claude / ChatGPT / Grok / Gemini
-  ⌘⇧A opýtať sa všetkých     ⌘.     zastaviť odpoveď
-  ⌘F  hľadať v rozhovoroch   ⌘⇧S    bočný panel     ⌘,  nastavenia
+  ⌘N  nový rozhovor          ⌘1–⌘9  agenti v rýchlej voľbe
+  ⌘⇧A API – odpovede od všetkých   ⌘.  zastaviť odpoveď
+  ⌘F  hľadať                 ⌘⇧S    bočný panel     ⌘,  nastavenia
 
-Aktualizácie: Agenti si sám overuje novú verziu (pri štarte a každých 6 hodín)
-a nainštaluje ju jedným klikom. Ručne: menu Agenti → Skontrolovať aktualizácie…
+Aktualizácie: Agenti si novú verziu overujú samy (pri štarte a každých 6 hodín)
+a nainštalujú ju jedným klikom. Ručne: menu Agenti → Skontrolovať aktualizácie…
+
+Predtým sa táto aplikácia volala „Agenti 2.0“. Tvoje rozhovory, nastavenia aj API kľúče
+ostávajú – stačí starú appku nahradiť touto.

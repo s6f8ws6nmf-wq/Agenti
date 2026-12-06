@@ -1,5 +1,5 @@
 // Webové verzie agentov (claude.ai, chatgpt.com, grok.com, gemini.google.com)
-// priamo v okne Agenti 2.0 – pre agentov, ktorých používaš cez web namiesto API kľúča.
+// priamo v okne Agenti – pre agentov, ktorých používaš cez web namiesto API kľúča.
 //
 // Každý agent má vlastný panel (WebContentsView), ktorý ostáva načítaný, takže
 // prepínanie je okamžité. Všetky zdieľajú jednu reláciu „persist:agents“ –
@@ -537,7 +537,7 @@ async function clearData(parent) {
   const { response } = await dialog.showMessageBox(parent, {
     type: "warning",
     message: "Odhlásiť sa z webových verzií?",
-    detail: "Odhlási ťa zo stránok agentov (Claude, ChatGPT, Grok, Gemini a pridaných) v Agenti 2.0 a vymaže ich cookies, vyrovnávaciu pamäť, povolenia (mikrofón) a zoznam posledných rozhovorov z webu v bočnom paneli. Rozhovory cez API ostanú.",
+    detail: "Odhlási ťa zo stránok agentov (Claude, ChatGPT, Grok, Gemini a pridaných) v Agenti a vymaže ich cookies, vyrovnávaciu pamäť, povolenia (mikrofón) a zoznam posledných rozhovorov z webu v bočnom paneli. Rozhovory cez API ostanú.",
     buttons: ["Odhlásiť", "Zrušiť"],
     defaultId: 1,
     cancelId: 1,

@@ -2,7 +2,7 @@
 //
 // Aplikácia nie je podpísaná certifikátom Apple, takže vstavaný Squirrel.Mac
 // nefunguje. Preto sa aktualizuje sama: stiahne z GitHubu malý manifest
-// (update/agenti2/latest.json – vlastný kanál Agenti 2.0), potom len zmenené súbory (app.asar, ikonu), overí ich
+// (update/agenti2/latest.json – vlastný kanál Agenti, predtým Agenti 2.0), potom len zmenené súbory (app.asar, ikonu), overí ich
 // SHA-256, nahradí ich v .app balíku, prepočíta ElectronAsarIntegrity
 // v Info.plist a reštartuje sa. Ak nová verzia potrebuje novší Electron,
 // ponúkne stiahnutie celej aplikácie.
