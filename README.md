@@ -29,7 +29,7 @@ Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
 **Agenti** sa sťahuje vo verzii 1.1.0 a hneď po spustení ponúkne aktualizáciu na **1.5.7**
 (nová farebná ikona, prihlásenie do Gemini, Nastavenia s krížikom).
-**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.14.2**.
+**Agenti 2.0** sa sťahuje vo verzii 2.3.1 a po spustení sa sama aktualizuje na **2.15.0**.
 
 **Mal si nainštalovanú Agenti 2.0.x alebo 2.1.x pod názvom „Agenti“?** Tá sa už neaktualizuje.
 Vymaž ju a stiahni si obe aplikácie zhora. Agenti 2.0 pri prvom spustení prevezme rozhovory
@@ -46,7 +46,7 @@ Pôvodná aplikácia v podobe verzie 1.1.0 – webové stránky agentov, prepín
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
 - **Nová oranžová ikona** v štýle TC Logger – biela karta s tímom troch farebných AI agentov (rovnaká ako Agenti 2.0, od 1.5.7).
 
-## Agenti 2.0 (2.14.2)
+## Agenti 2.0 (2.15.0)
 
 ### Ako začať
 
@@ -62,6 +62,11 @@ vlož API kľúč. Agenti 2.0 ho overí a uloží zašifrovaný v Kľúčenke ma
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+### Novinky v 2.15.0
+
+- **Rýchle prepínanie rozhovorov z webu** – aplikácia si drží v pamäti 4 naposledy otvorené rozhovory (z Obľúbených a z časti Na webe). Keď sa k nim vrátiš, zobrazia sa okamžite, bez nového načítania – napr. dva projekty v Claude naraz. Obľúbené rozhovory vypadnú z pamäte až posledné. Skryté stránky prehliadač pribrzdí, aby nezaťažovali Mac.
+- Tlačidlo agenta v rýchlej voľbe ukáže naposledy zobrazený rozhovor; Nový rozhovor ho nechá v pamäti.
 
 ### Novinky v 2.14.2
 

@@ -1151,7 +1151,7 @@ function registerIpc() {
   handle("web:insert", ({ id, text } = {}) => (PROVIDER_IDS.includes(id) ? web.insertText(id, String(text || "")) : false));
   handle("webhistory:list", () => web.historyList());
   handle("webhistory:remove", (key) => web.removeHistory(typeof key === "string" ? key : ""));
-  handle("web:open", ({ id, url } = {}) => (PROVIDER_IDS.includes(id) ? web.openUrl(id, String(url || "")) : null));
+  handle("web:open", ({ id, url, fav } = {}) => (PROVIDER_IDS.includes(id) ? web.openUrl(id, String(url || ""), { fav: Boolean(fav) }) : null));
   handle("web:nav", ({ id, action } = {}) => (PROVIDER_IDS.includes(id) ? web.navigate(id, action) : null));
   handle("web:clear", () => web.clearData(mainWindow));
 

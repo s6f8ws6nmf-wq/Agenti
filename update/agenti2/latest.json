@@ -1,20 +1,20 @@
 {
-  "version": "2.14.2",
-  "date": "2026-12-05",
+  "version": "2.15.0",
+  "date": "2026-12-06",
   "notes": [
-    "Roboti na ikone: modrý, oranžový a zelený."
+    "Rýchle prepínanie: 4 naposledy otvorené rozhovory z webu (obľúbené prednostne) ostávajú v pamäti a zobrazia sa okamžite bez nového načítania."
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.14.2/app.asar",
-      "sha256": "85bea2db08237c293c17871d39ae6a9e69ade61adcc16f8df459d4b48d2290a8",
-      "size": 4186645
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.15.0/app.asar",
+      "sha256": "dfade93651fbfb153284b02e9979d9db23efdc6af48e45f252481282d6f2632e",
+      "size": 4190222
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.14.2/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.15.0/electron.icns",
       "sha256": "bb21e57ec80d87b3bd3c0bb5556a3901032b016798b60644edf14fd1f8291f49",
       "size": 428501
     }

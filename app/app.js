@@ -371,7 +371,8 @@
     $("webhost").classList.toggle("loading", !st.loaded || Boolean(st.loading));
   }
 
-  async function showWeb(id) {
+  // openUrl: rovno otvorí rozhovor (z pamäte, ak už bol otvorený) namiesto poslednej stránky agenta
+  async function showWeb(id, openUrl, fav) {
     const p = providerOf(id);
     webId = id;
     document.body.classList.add("web-mode");
@@ -387,7 +388,7 @@
     layoutWeb();
     if (window.DownloadsPanel) window.DownloadsPanel.refresh();
     if (sheetOpen()) return; // zobrazí sa po zatvorení Nastavení / Pomocníka
-    const st = await api.webShow(id);
+    const st = openUrl ? await api.webOpen({ id, url: openUrl, fav: Boolean(fav) }) : await api.webShow(id);
     if (st) webState[id] = st;
     layoutWeb();
     renderWebNav();
@@ -1823,8 +1824,7 @@
     if (!p || !p.canWeb) return toast("Tento agent už nie je dostupný cez web.");
     if (!p.on) applyState(await api.setProvider(p.id, { on: true }));
     if (p.mode !== "web") applyState(await api.setProvider(p.id, { mode: "web" }));
-    await showWeb(p.id);
-    api.webOpen({ id: p.id, url: item.url });
+    await showWeb(p.id, item.url, isFav("web", item.url));
   }
 
   function renderHist() {

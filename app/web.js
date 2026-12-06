@@ -69,8 +69,18 @@ let ses = null;
 let getWindow = () => null;
 let store = null;
 let notify = () => {};
-const views = new Map(); // id -> WebContentsView
-let activeId = null;
+// Panely: hlavný panel agenta má id agenta („claude“), rozhovory v pamäti „claude~3“.
+const views = new Map(); // id panela -> WebContentsView
+let activeId = null; // zobrazený agent
+const current = {}; // agent -> id panela, ktorý sa pri ňom zobrazuje
+const lastUsed = new Map(); // id panela -> čas posledného zobrazenia
+const pinned = new Set(); // panely s obľúbenými rozhovormi – z pamäte vypadnú posledné
+let seq = 0;
+// Koľko otvorených rozhovorov si aplikácia drží načítaných popri hlavných paneloch agentov.
+// Každý je samostatná stránka (pamäť), preto len pár; skryté stránky prehliadač pribrzdí.
+const MAX_CACHED = 4;
+const agentOf = (vid) => String(vid || "").split("~")[0];
+const viewOf = (agent) => views.get(current[agent] || agent);
 let bounds = null;
 
 const webPrefs = () => ({
@@ -206,7 +216,7 @@ function harden(contents) {
 // ---------- panely ----------
 
 function stateOf(id) {
-  const view = views.get(id);
+  const view = viewOf(id);
   if (!view) return { id, loaded: false };
   const wc = view.webContents;
   return {
@@ -319,21 +329,23 @@ async function harvestHistory(id, wc, agentName) {
   if (changed) saveHistory(list);
 }
 
-function create(id) {
+function create(vid, startUrl) {
+  const id = agentOf(vid);
   const site = SITES[id];
   const view = new WebContentsView({ webPreferences: webPrefs() });
   view.setBackgroundColor("#00000000");
   const wc = view.webContents;
-  const push = () => notify("web:state", stateOf(id));
+  // stav posielame len za panel, ktorý sa pri agentovi práve zobrazuje
+  const isCurrent = () => (current[id] || id) === vid;
+  const push = () => isCurrent() && notify("web:state", stateOf(id));
   for (const ev of ["did-start-loading", "did-stop-loading", "did-navigate", "did-navigate-in-page", "page-title-updated"]) wc.on(ev, push);
   wc.on("did-fail-load", (_e, code, desc, url, isMainFrame) => {
-    if (isMainFrame && code !== -3) notify("web:error", { id, message: `Stránku ${hostOf(url) || site.home} sa nepodarilo načítať (${desc}).` });
+    if (isMainFrame && code !== -3 && isCurrent()) notify("web:error", { id, message: `Stránku ${hostOf(url) || site.home} sa nepodarilo načítať (${desc}).` });
   });
   wc.on("render-process-gone", () => {
-    views.delete(id);
-    const win = getWindow();
-    if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
-    if (activeId === id) show(id);
+    const wasCurrent = isCurrent();
+    discard(vid);
+    if (wasCurrent && activeId === id) show(id);
   });
   {
     const agentName = () => (options && options.nameOf ? options.nameOf(id) : "");
@@ -354,14 +366,54 @@ function create(id) {
     wc.on("page-title-updated", (_e, title) => rememberPage(id, wc.getURL(), title, agentName()));
     wc.on("did-stop-loading", scheduleHarvest);
   }
-  wc.setUserAgent(userAgentFor(site.url));
-  wc.loadURL(site.url, { userAgent: userAgentFor(site.url) });
-  views.set(id, view);
+  const url = startUrl || site.url;
+  wc.setUserAgent(userAgentFor(url));
+  wc.loadURL(url, { userAgent: userAgentFor(url) });
+  views.set(vid, view);
   return view;
 }
 
+// Zahodí panel (rozhovor v pamäti); pri agentovi sa potom zobrazí jeho hlavný panel.
+function discard(vid) {
+  const view = views.get(vid);
+  views.delete(vid);
+  lastUsed.delete(vid);
+  pinned.delete(vid);
+  const id = agentOf(vid);
+  if (current[id] === vid) delete current[id];
+  if (!view) return;
+  const win = getWindow();
+  try {
+    if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
+    if (!view.webContents.isDestroyed()) view.webContents.close();
+  } catch {
+    /* nič */
+  }
+}
+
+// Udrží v pamäti najviac MAX_CACHED rozhovorov: najprv vypadnú najdlhšie nepoužité
+// bežné rozhovory, obľúbené až keď iné nie sú. Zobrazený panel sa nikdy nezahodí.
+function trimCache() {
+  const shown = activeId && (current[activeId] || activeId);
+  const cached = [...views.keys()].filter((vid) => vid.includes("~") && vid !== shown);
+  let extra = cached.length - (shown && shown.includes("~") ? MAX_CACHED - 1 : MAX_CACHED);
+  if (extra <= 0) return;
+  const age = (vid) => lastUsed.get(vid) || 0;
+  const order = cached.sort((a, b) => (pinned.has(a) - pinned.has(b)) || age(a) - age(b));
+  for (const vid of order) {
+    if (extra-- <= 0) break;
+    discard(vid);
+  }
+}
+
+// Kľúč rozhovoru – rovnaký rozhovor s inými parametrami v adrese je ten istý.
+function pageKey(id, url) {
+  const hit = matchHistory(id, url);
+  return hit ? hit.key : String(url || "").replace(/#.*$/, "").replace(/\/+$/, "");
+}
+
 function applyBounds() {
-  const view = activeId && views.get(activeId);
+  const view = activeId && viewOf(activeId);
   if (!view || !bounds) return;
   view.setBounds(bounds);
 }
@@ -371,13 +423,18 @@ function show(id) {
   const win = getWindow();
   if (!win || win.isDestroyed()) return null;
   if (id && !SITES[id]) id = null;
+  const target = id ? current[id] || id : null;
   for (const [vid, view] of views) {
-    if (vid !== id) view.setVisible(false);
+    if (vid !== target) view.setVisible(false);
   }
   activeId = id;
   if (!id) return null;
-  let view = views.get(id);
-  if (!view) view = create(id);
+  let view = views.get(target);
+  if (!view) {
+    delete current[id];
+    view = views.get(id) || create(id);
+  }
+  lastUsed.set(current[id] || id, Date.now());
   if (!win.contentView.children.includes(view)) win.contentView.addChildView(view);
   applyBounds();
   view.setVisible(true);
@@ -392,20 +449,36 @@ function layout(rect) {
   applyBounds();
 }
 
-// Otvorí adresu na stránke agenta (len rovnaká doména, napr. reláciu Claude Code).
-function openUrl(id, url) {
+// Otvorí rozhovor na stránke agenta (len rovnaká doména). Rozhovor, ktorý už je otvorený
+// (v hlavnom paneli alebo v pamäti), sa len zobrazí – bez nového načítania. Inak sa otvorí
+// v novom paneli v pamäti, takže návrat k predchádzajúcemu rozhovoru je tiež okamžitý.
+function openUrl(id, url, opts = {}) {
   if (!SITES[id] || !/^https:\/\//i.test(url) || !hostMatches(hostOf(url), hostOf(SITES[id].url).replace(/^www\./, ""))) return null;
+  const key = pageKey(id, url);
+  let vid = null;
+  for (const [v, view] of views) {
+    if (agentOf(v) !== id || view.webContents.isDestroyed()) continue;
+    if (pageKey(id, view.webContents.getURL()) === key) {
+      vid = v;
+      if (v === (current[id] || id)) break; // zobrazený má prednosť
+    }
+  }
+  if (!vid) {
+    vid = `${id}~${++seq}`;
+    create(vid, url);
+  }
+  if (opts.fav) pinned.add(vid);
+  current[id] = vid;
   const st = show(id);
-  const view = views.get(id);
-  if (view) view.webContents.loadURL(url, { userAgent: userAgentFor(url) });
+  trimCache();
   return st;
 }
 
 // Vloží text (obľúbený prompt) do poľa na písanie na stránke agenta.
 async function insertText(id, text) {
   if (!text) return false;
-  if (!views.get(id)) show(id);
-  const view = views.get(id);
+  if (!viewOf(id)) show(id);
+  const view = viewOf(id);
   if (!view) return false;
   const wc = view.webContents;
   if (wc.isLoading()) await new Promise((r) => { wc.once("did-stop-loading", r); setTimeout(r, 8000); });
@@ -441,13 +514,22 @@ function removeHistory(key) {
 }
 
 function navigate(id, action) {
-  const view = views.get(id);
+  if (action === "home") {
+    // nový rozhovor v hlavnom paneli – rozhovor v pamäti ostane, kde bol
+    if (!SITES[id]) return null;
+    delete current[id];
+    const had = views.has(id);
+    const st = activeId === id ? show(id) : null;
+    const view = views.get(id);
+    if (view && had) view.webContents.loadURL(SITES[id].url, { userAgent: userAgentFor(SITES[id].url) });
+    return st || stateOf(id);
+  }
+  const view = viewOf(id);
   if (!view) return null;
   const wc = view.webContents;
   if (action === "back" && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
   else if (action === "forward" && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
   else if (action === "reload") wc.reload();
-  else if (action === "home") wc.loadURL(SITES[id].url, { userAgent: userAgentFor(SITES[id].url) });
   return stateOf(id);
 }
 
@@ -467,6 +549,7 @@ async function clearData(parent) {
   if (store) store.set("webPermissions", {});
   if (store) store.set("webHistory", []);
   notify("webhistory:list", []);
+  for (const vid of [...views.keys()]) if (vid.includes("~")) discard(vid);
   for (const [id, view] of views) view.webContents.loadURL(SITES[id].url, { userAgent: userAgentFor(SITES[id].url) });
   return true;
 }
@@ -494,6 +577,9 @@ function reset() {
     }
   }
   views.clear();
+  lastUsed.clear();
+  pinned.clear();
+  for (const k of Object.keys(current)) delete current[k];
   activeId = null;
 }
 
@@ -516,20 +602,11 @@ function setSites(list) {
     SITES[c.id] = { url: c.web, home };
     CUSTOM_TRUSTED.add(siteDomain(home));
   }
-  for (const id of [...views.keys()]) if (!SITES[id]) remove(id);
+  for (const vid of [...views.keys()]) if (!SITES[agentOf(vid)]) discard(vid);
 }
 
 function remove(id) {
-  const view = views.get(id);
-  if (!view) return;
-  views.delete(id);
-  const win = getWindow();
-  try {
-    if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
-    view.webContents.close();
-  } catch {
-    /* nič */
-  }
+  for (const vid of [...views.keys()]) if (agentOf(vid) === id) discard(vid);
   if (activeId === id) activeId = null;
 }
 
