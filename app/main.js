@@ -754,6 +754,51 @@ function afterUsage() {
   send("usage:alert", { level, total, budget: settings.budget });
 }
 
+// ---------- počítanie tokenov ----------
+
+const limitCache = new Map(); // "agent|model" -> { at, n }
+const histCount = new Map(); // "agent|model|conv|počet správ" -> { tokens, exact }
+
+async function limitFor(id, key, model) {
+  const k = `${id}|${model}`;
+  const c = limitCache.get(k);
+  if (c && Date.now() - c.at < 24 * 3600 * 1000) return c.n;
+  const n = await providers.contextLimit(id, key, model);
+  limitCache.set(k, { at: Date.now(), n });
+  return n;
+}
+
+async function countFor(id, conv, draft) {
+  const key = getKey(id);
+  const model = modelFor(id);
+  const system = settings.system.trim();
+  const history = conv ? historyFor(conv, id, model) : [];
+  const limitP = limitFor(id, key, model).catch(() => null);
+  let hist = { tokens: 0, exact: true };
+  if (history.length) {
+    const hk = `${id}|${model}|${conv.id}|${conv.messages.length}|${system.length}`;
+    hist = histCount.get(hk);
+    if (!hist) {
+      hist = await providers.countTokens(id, { key, model, system, messages: history });
+      if (histCount.size > 50) histCount.clear();
+      histCount.set(hk, hist);
+    }
+  }
+  let total = hist;
+  if (draft) total = await providers.countTokens(id, { key, model, system, messages: [...history, draft] });
+  const limit = await limitP;
+  return {
+    id,
+    name: providers.byId[id].name,
+    model,
+    tokens: total.tokens,
+    prompt: draft ? Math.max(0, total.tokens - hist.tokens) : 0,
+    exact: total.exact && hist.exact,
+    limit,
+    remaining: limit ? Math.max(0, limit - total.tokens) : null,
+  };
+}
+
 // ---------- IPC ----------
 
 function fromMain(event) {
@@ -769,6 +814,18 @@ function handle(channel, fn) {
 
 function registerIpc() {
   handle("state:get", () => publicState());
+
+  handle("tokens:count", async ({ convId, text, attachments: ids } = {}) => {
+    const conv = typeof convId === "string" ? getConv(convId) : null;
+    const metas = attachments.peek(ids);
+    const agents = PROVIDER_IDS.filter(isEnabled);
+    return Promise.all(
+      agents.map((id) => {
+        const t = userTurn({ text: String(text || "").slice(0, 2000000), attachments: metas }, id);
+        return countFor(id, conv, t.text || t.files.length ? t : null).catch(() => null);
+      }),
+    ).then((rows) => rows.filter(Boolean));
+  });
 
   handle("settings:set", (patch) => {
     if (!patch || typeof patch !== "object") return publicState();

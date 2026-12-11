@@ -134,6 +134,11 @@ function add(name, bytes) {
   return meta;
 }
 
+// Údaje ešte neodoslaných príloh (na počítanie tokenov pred odoslaním).
+function peek(ids) {
+  return (Array.isArray(ids) ? ids : []).map((id) => pending.get(id)).filter(Boolean).map((p) => p.meta);
+}
+
 function discard(id) {
   pending.delete(id);
 }
@@ -156,10 +161,14 @@ function commit(ids) {
 function load(meta) {
   if (!meta || !validId(meta.id)) return null;
   let data;
-  try {
-    data = fs.readFileSync(fileOf(meta.id));
-  } catch {
-    return null;
+  const p = pending.get(meta.id);
+  if (p) data = p.data;
+  else {
+    try {
+      data = fs.readFileSync(fileOf(meta.id));
+    } catch {
+      return null;
+    }
   }
   if (meta.kind === "text") return { ...meta, text: data.toString("utf8") };
   return { ...meta, data: data.toString("base64") };
@@ -178,4 +187,4 @@ function clearAll() {
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
 }
 
-module.exports = { init, add, discard, commit, load, removeFor, clearAll, sizeLabel };
+module.exports = { init, add, peek, discard, commit, load, removeFor, clearAll, sizeLabel };

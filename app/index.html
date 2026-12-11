@@ -64,14 +64,18 @@
         </section>
         <section id="usage" class="side-page" data-page="usage" hidden aria-labelledby="usage-title">
           <div class="sheet-head">
-            <h2 id="usage-title">Útrata</h2>
+            <h2 id="usage-title">Tokeny a útrata</h2>
             <div class="spacer"></div>
             <button type="button" class="icon-btn page-close" title="Zavrieť panel (Esc – späť na rozhovory)" aria-label="Zavrieť panel">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>
             </button>
-            <p class="page-sub">Odhad útraty za API podľa počtu tokenov.</p>
+            <p class="page-sub">Koľko tokenov zaberie aktuálny prompt a koľko ešte zostáva.</p>
           </div>
           <div class="sheet-body">
+            <h3>Aktuálny prompt</h3>
+            <div id="tok-table" class="tok-table"></div>
+            <p class="small" id="tok-note">Počíta sa celý vstup, ktorý agent dostane: systémový prompt, doterajší rozhovor, rozpísaný text a prílohy. Claude a Gemini počítajú presne cez svoje API (zadarmo), pri ostatných je to odhad (≈). „Zostáva“ je voľné miesto v kontextovom okne modelu.</p>
+            <h3 class="tok-spend-title">Útrata</h3>
             <div class="spend-head">
               <div>
                 <div class="spend-big" id="sp-total">0 $</div>
@@ -213,12 +217,12 @@
             <b class="side-val accent" id="dl-count" hidden></b>
             <i class="side-meter" id="dl-meter" hidden><i></i></i>
           </button>
-          <button type="button" class="side-btn spend" id="spend" data-page="usage" title="Útrata" aria-pressed="false">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 16V9M8 16V5M12 16v-5M16 16V7"/></svg>
-            <span>Útrata tento mesiac</span>
+          <button type="button" class="side-btn tokens" id="tokens" data-page="usage" title="Tokeny" aria-pressed="false">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><ellipse cx="10" cy="5.5" rx="5.5" ry="2.2"/><path d="M4.5 5.5v4.5c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2V5.5"/><path d="M4.5 10v4.5c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2V10"/></svg>
+            <span id="tok-label">Tokeny</span>
             <span class="spacer"></span>
-            <b class="side-val" id="spend-total">0 $</b>
-            <i class="side-meter" id="spend-bar" hidden><i></i></i>
+            <b class="side-val" id="tok-val"></b>
+            <i class="side-meter" id="tok-bar" hidden><i></i></i>
           </button>
           <div class="side-row">
           <button type="button" class="side-btn" id="open-settings" data-page="settings" title="Nastavenia (⌘,)" aria-pressed="false">

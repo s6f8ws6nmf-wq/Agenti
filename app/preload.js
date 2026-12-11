@@ -10,6 +10,7 @@ const listen = (channel) => (cb) => {
 
 contextBridge.exposeInMainWorld("agenti", {
   getState: invoke("state:get"),
+  countTokens: invoke("tokens:count"),
   setSettings: invoke("settings:set"),
   setProvider: invoke("provider:set"),
   setKey: invoke("key:set"),

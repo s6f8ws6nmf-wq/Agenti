@@ -141,7 +141,8 @@
     }
     document.documentElement.style.setProperty("--fs", `${s.fontSize}px`);
     document.body.classList.toggle("no-sidebar", !s.sidebar);
-    renderSpendButton();
+    renderTokens();
+    scheduleTokens(0);
     if (typeof renderHist === "function") renderHist();
     renderSwitcher();
     renderComposerHint();
@@ -156,34 +157,18 @@
 
   // ---------- bočný panel ----------
 
-  function groupOf(ts) {
-    const d = new Date(ts);
-    const now = new Date();
-    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-    const diff = (day(now) - day(d)) / 86400000;
-    if (diff < 1) return "Dnes";
-    if (diff < 2) return "Včera";
-    if (diff < 7) return "Posledných 7 dní";
-    if (diff < 30) return "Posledných 30 dní";
-    return "Staršie";
-  }
-
   function renderConvs() {
     const nav = $("convs");
     nav.replaceChildren();
     const q = filter.trim().toLowerCase();
     const list = q ? convs.filter((c) => c.title.toLowerCase().includes(q)) : convs;
+    // Bez nadpisov podľa dátumu (Dnes, Včera…); prázdny zoznam sa skryje celý.
+    nav.classList.toggle("empty", !list.length && !q);
     if (!list.length) {
-      nav.append(el("div", { class: "empty-list" }, q ? "Nič sa nenašlo" : "Zatiaľ žiadne rozhovory"));
+      if (q) nav.append(el("div", { class: "empty-list" }, "Nič sa nenašlo"));
       return;
     }
-    let lastGroup = "";
     for (const c of list) {
-      const g = groupOf(c.updatedAt);
-      if (g !== lastGroup) {
-        nav.append(el("div", { class: "group-label" }, g));
-        lastGroup = g;
-      }
       const row = el(
         "div",
         { class: "conv", role: "button", tabindex: "0", "aria-current": current && current.id === c.id ? "true" : "false", title: c.title },
@@ -784,6 +769,7 @@
   }
 
   function updateSendButton() {
+    scheduleTokens();
     const ready = attached.length && attached.every((a) => !a.loading);
     $("send").disabled = !isRunning && ((!input.value.trim() && !ready) || attached.some((a) => a.loading) || !enabledProviders().length);
     $("send").title = isRunning ? `Zastaviť (${MOD}.)` : "Odoslať";
@@ -1257,7 +1243,10 @@
       renderSettings();
       // zoznamy modelov sa načítajú až teraz (a najviac raz za deň)
       if (settingsTab === "models" && S) for (const p of S.providers) if (p.hasKey) api.refreshModels(p.id, false);
-    } else if (name === "usage") renderSpend();
+    } else if (name === "usage") {
+      renderTokenTable();
+      renderSpend();
+    }
     if (window.DownloadsPanel) window.DownloadsPanel.refresh();
   }
   // hidePanel: zavrie aj celý bočný panel (× a prepínač panela), inak sa vráti zoznam rozhovorov
@@ -1610,16 +1599,134 @@
     return total >= budget ? "over" : total >= budget * 0.8 ? "warn" : "";
   }
 
-  function renderSpendButton() {
+  // ---------- tokeny ----------
+  // Počet tokenov aktuálneho promptu (systémový prompt + rozhovor + rozpísaný text + prílohy)
+  // pre každého agenta s API kľúčom a voľné miesto v kontextovom okne jeho modelu.
+
+  let tokRows = [];
+  let tokSeq = 0;
+  let tokTimer = null;
+  let tokSig = "";
+
+  const fmtTok = (n) => {
+    if (!Number.isFinite(n)) return "–";
+    if (n < 1000) return String(n);
+    if (n < 1e6) return `${nf(n / 1000, n < 10000 ? 1 : 0)}k`;
+    return `${nf(n / 1e6, n < 1e7 ? 2 : 1)}M`;
+  };
+  const fmtFull = (n) => (Number.isFinite(n) ? n.toLocaleString("sk-SK") : "–");
+
+  function scheduleTokens(delay = 700) {
     if (!S) return;
-    const b = $("spend");
-    $("spend-total").textContent = money(S.monthCost);
+    const sig = JSON.stringify([
+      current && current.id,
+      current && current.messages ? current.messages.length : 0,
+      isRunning,
+      input.value,
+      attached.filter((a) => !a.loading).map((a) => a.id),
+      enabledProviders().map((p) => `${p.id}:${p.model || ""}`),
+      S.system,
+    ]);
+    if (sig === tokSig) return;
+    tokSig = sig;
+    clearTimeout(tokTimer);
+    tokTimer = setTimeout(countTokensNow, delay);
+  }
+
+  async function countTokensNow() {
+    const seq = ++tokSeq;
+    if (!enabledProviders().length) {
+      tokRows = [];
+      renderTokens();
+      return;
+    }
+    let rows;
+    try {
+      rows = await api.countTokens({
+        convId: current && current.id,
+        text: input.value,
+        attachments: attached.filter((a) => !a.loading).map((a) => a.id),
+      });
+    } catch {
+      return;
+    }
+    if (seq !== tokSeq) return;
+    tokRows = rows || [];
+    renderTokens();
+  }
+
+  // Riadok, ktorý sa ukáže v bočnom paneli: aktívny agent, pri porovnávaní ten najplnší.
+  function tokMain() {
+    if (!tokRows.length) return null;
+    if (!apiAll()) return tokRows.find((r) => r.id === activeProvider()) || tokRows[0];
+    const frac = (r) => (r.limit ? r.tokens / r.limit : 0);
+    return tokRows.slice().sort((a, b) => frac(b) - frac(a) || b.tokens - a.tokens)[0];
+  }
+
+  function levelOf(r) {
+    if (!r || !r.limit) return "";
+    const f = r.tokens / r.limit;
+    return f >= 0.95 ? "over" : f >= 0.75 ? "warn" : "";
+  }
+
+  function renderTokens() {
+    const b = $("tokens");
+    if (!b) return;
+    const r = tokMain();
+    const bar = $("tok-bar");
     b.classList.remove("warn", "over");
-    const cls = budgetClass(S.monthCost, S.budget);
-    if (cls) b.classList.add(cls);
-    $("spend-bar").hidden = !S.budget;
-    if (S.budget) $("spend-bar").firstElementChild.style.width = `${Math.min(100, (S.monthCost / S.budget) * 100)}%`;
-    b.title = S.budget ? `Útrata tento mesiac: ${money(S.monthCost)} z ${money(S.budget)}` : `Útrata tento mesiac: ${money(S.monthCost)}`;
+    if (!r) {
+      $("tok-val").textContent = "";
+      bar.hidden = true;
+      b.title = enabledProviders().length ? "Tokeny" : "Tokeny – počítajú sa pre agentov s API kľúčom";
+    } else {
+      const shown = r.prompt || r.tokens;
+      $("tok-val").textContent = r.limit ? `${r.exact ? "" : "≈"}${fmtTok(r.tokens)} / ${fmtTok(r.limit)}` : `${r.exact ? "" : "≈"}${fmtTok(shown)}`;
+      bar.hidden = !r.limit;
+      if (r.limit) bar.firstElementChild.style.width = `${Math.min(100, Math.max(r.tokens ? 1 : 0, (r.tokens / r.limit) * 100))}%`;
+      const lv = levelOf(r);
+      if (lv) b.classList.add(lv);
+      b.title = tokRows
+        .map((x) => `${x.name}: ${x.exact ? "" : "≈"}${fmtFull(x.tokens)} tokenov${x.prompt ? ` (prompt ${fmtFull(x.prompt)})` : ""}${x.limit ? `, zostáva ${fmtFull(x.remaining)} z ${fmtFull(x.limit)}` : ""}`)
+        .join("\n");
+    }
+    if (sidePage === "usage") renderTokenTable();
+  }
+
+  function meterOf(pct, title) {
+    const fill = el("i");
+    fill.style.width = `${pct}%`;
+    return el("i", { class: "tok-meter", title }, fill);
+  }
+
+  function renderTokenTable() {
+    const box = $("tok-table");
+    if (!box) return;
+    box.replaceChildren();
+    if (!tokRows.length) {
+      box.append(el("div", { class: "empty-list" }, enabledProviders().length ? "Počítam…" : "Žiadny agent nemá API kľúč. Tokeny sa počítajú len pri rozhovoroch cez API."));
+      return;
+    }
+    for (const r of tokRows) {
+      const lv = levelOf(r);
+      const pct = r.limit ? Math.min(100, (r.tokens / r.limit) * 100) : 0;
+      const approx = r.exact ? "" : "≈";
+      box.append(
+        el(
+          "div",
+          { class: `tok-row ${lv}`.trim() },
+          el("div", { class: "tok-name" }, glyph(r.id), el("b", {}, r.name), el("span", { class: "small" }, r.model || "bez modelu")),
+          el(
+            "div",
+            { class: "tok-nums" },
+            el("span", {}, "Prompt ", el("b", {}, `${approx}${fmtFull(r.prompt)}`)),
+            el("span", {}, "Spolu ", el("b", {}, `${approx}${fmtFull(r.tokens)}`)),
+            el("span", {}, "Zostáva ", el("b", {}, r.limit ? `${approx}${fmtFull(r.remaining)}` : "neznáme")),
+          ),
+          r.limit ? meterOf(pct, `${nf(pct, 1)} % z ${fmtFull(r.limit)} tokenov`) : "",
+        ),
+      );
+    }
   }
 
   let spendMonth = null;

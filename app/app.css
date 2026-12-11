@@ -386,6 +386,22 @@ select:focus, input.text:focus, #system:focus { border-color: color-mix(in srgb,
 .ic > svg { width: 14px; height: 14px; flex: none; }
 
 /* ---------- útrata ---------- */
+.tokens { position: relative; }
+.tokens.warn .side-meter > i { background: #e0a100; }
+.tokens.over .side-val { color: var(--danger); }
+.tokens.over .side-meter > i { background: var(--danger); }
+.tok-table { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.tok-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.tok-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tok-name .g { width: 16px; height: 16px; flex: none; }
+.tok-name .small { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tok-nums { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.tok-nums b { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+.tok-meter { display: block; height: 4px; border-radius: 2px; background: var(--active); overflow: hidden; }
+.tok-meter > i { display: block; height: 100%; border-radius: 2px; background: var(--ok); }
+.tok-row.warn .tok-meter > i { background: #e0a100; }
+.tok-row.over .tok-meter > i { background: var(--danger); }
+.tok-spend-title { margin-top: 18px; }
 .spend { position: relative; }
 .spend.over .side-val { color: var(--danger); }
 .spend .side-meter > i { background: var(--ok); }
@@ -406,7 +422,7 @@ select:focus, input.text:focus, #system:focus { border-color: color-mix(in srgb,
 .days i { flex: 1; min-height: 2px; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--accent) 75%, transparent); }
 .days i.zero { background: var(--hover); }
 .days i.today { outline: 1px solid var(--accent); outline-offset: 1px; }
-[data-pane="spend"] h3 { font-size: 13px; margin: 0 0 8px; }
+[data-pane="spend"] h3, #usage h3 { font-size: 13px; margin: 0 0 8px; }
 .mrow { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin-bottom: 6px; font-size: 12.5px; }
 .mrow .g { width: 16px; height: 16px; }
 .mrow .mname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -728,3 +744,5 @@ body.side-resizing #sidebar { transition: none; }
 body.split-resizing, body.split-resizing * { cursor: row-resize !important; user-select: none !important; }
 #favs.sized, #web-hist.sized { flex: none; max-height: none; }
 #convs { min-height: 90px; }
+#convs.empty { flex: 0 0 0; min-height: 0; padding: 0; overflow: hidden; }
+#convs.empty ~ #web-hist:not(.sized) { flex: 1 1 auto; max-height: none; }

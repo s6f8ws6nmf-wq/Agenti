@@ -238,9 +238,8 @@ function claudeClient(key) {
   });
 }
 
-async function streamClaude({ key, model, system, messages, effort, signal }, onText) {
-  const client = claudeClient(key);
-  const history = normalize(messages).map((m) => {
+function claudeHistory(model, messages) {
+  return normalize(messages).map((m) => {
     // Odpoveď od rovnakého modelu Claude sa vracia nezmenená (aj s blokmi uvažovania).
     if (m.raw && m.raw.provider === "claude" && m.raw.model === model) return { role: m.role, content: m.raw.content };
     if (!m.files.length) return { role: m.role, content: m.text };
@@ -252,6 +251,11 @@ async function streamClaude({ key, model, system, messages, effort, signal }, on
     if (m.text) content.push({ type: "text", text: m.text });
     return { role: m.role, content };
   });
+}
+
+async function streamClaude({ key, model, system, messages, effort, signal }, onText) {
+  const client = claudeClient(key);
+  const history = claudeHistory(model, messages);
 
   // cache_control na úrovni požiadavky = automatické ukladanie histórie do vyrovnávacej
   // pamäte; ďalšia správa v rozhovore potom platí za zopakovanú históriu len zlomok ceny.
@@ -423,13 +427,15 @@ async function listOpenAI(providerId, key) {
 
 // ---------- Gemini ----------
 
+function geminiContents(messages) {
+  return normalize(messages).map((m) => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: [...m.files.map((f) => ({ inlineData: { mimeType: f.mime, data: f.data } })), ...(m.text ? [{ text: m.text }] : [])],
+  }));
+}
+
 async function streamGemini({ key, model, system, messages, signal }, onText) {
-  const body = {
-    contents: normalize(messages).map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [...m.files.map((f) => ({ inlineData: { mimeType: f.mime, data: f.data } })), ...(m.text ? [{ text: m.text }] : [])],
-    })),
-  };
+  const body = { contents: geminiContents(messages) };
   if (system) body.systemInstruction = { parts: [{ text: system }] };
 
   let res;
@@ -504,6 +510,104 @@ async function listGemini(key) {
     .filter((id) => /^gemini/i.test(id) && !GEMINI_EXCLUDE.test(id));
 }
 
+// ---------- počítanie tokenov ----------
+// Claude a Gemini majú bezplatné API na presné spočítanie; ostatní (OpenAI, xAI, Groq,
+// vlastní agenti) také API nemajú, preto sa počet odhadne (≈ 1 token na 3,5 znaku,
+// obrázok ≈ 1 600, PDF ≈ 1 500 na každých ~100 kB).
+
+function estimateTokens({ system, messages }) {
+  let chars = (system || "").length;
+  let extra = 0;
+  for (const m of normalize(messages)) {
+    chars += (m.text || "").length;
+    extra += 4; // réžia na správu
+    for (const f of m.files) extra += f.kind === "pdf" ? Math.max(1500, Math.round(((f.data || "").length * 0.75) / 100000) * 1500) : 1600;
+  }
+  return Math.ceil(chars / 3.5) + extra;
+}
+
+async function countClaude({ key, model, system, messages }) {
+  const client = claudeClient(key);
+  const params = { model, messages: claudeHistory(model, messages) };
+  if (system) params.system = system;
+  const r = await client.messages.countTokens(params);
+  return r.input_tokens;
+}
+
+async function countGemini({ key, model, system, messages }) {
+  const req = { model: `models/${model}`, contents: geminiContents(messages) };
+  if (system) req.systemInstruction = { parts: [{ text: system }] };
+  const res = await fetch(`${baseOf("gemini")}/models/${encodeURIComponent(model)}:countTokens`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({ generateContentRequest: req }),
+  });
+  if (!res.ok) throw await httpError("gemini", res);
+  const j = await res.json();
+  return j.totalTokens;
+}
+
+// Vráti { tokens, exact }. Pri chybe presného počítania sa použije odhad.
+async function countTokens(providerId, options) {
+  const fn = providerId === "claude" ? countClaude : providerId === "gemini" ? countGemini : null;
+  if (fn && options.key && options.model) {
+    try {
+      const n = await fn(options);
+      if (Number.isFinite(n)) return { tokens: n, exact: true };
+    } catch {
+      /* odhad nižšie */
+    }
+  }
+  return { tokens: estimateTokens(options), exact: false };
+}
+
+// Známe veľkosti kontextu, ak ich API neprezradí.
+const CONTEXT_FALLBACK = [
+  [/^claude-(opus|sonnet)-(4-[6-9]|5)/i, 1000000],
+  [/^claude/i, 200000],
+  [/^gpt-5/i, 400000],
+  [/^gpt-4\.1/i, 1047576],
+  [/^(gpt-4o|gpt-4-turbo|chatgpt-4o)/i, 128000],
+  [/^o\d/i, 200000],
+  [/^grok-4.*fast/i, 2000000],
+  [/^grok-4/i, 256000],
+  [/^grok/i, 131072],
+  [/^gemini/i, 1048576],
+  [/(llama|qwen|kimi|gpt-oss|deepseek|mistral)/i, 131072],
+];
+
+function fallbackLimit(model) {
+  const hit = CONTEXT_FALLBACK.find(([re]) => re.test(model || ""));
+  return hit ? hit[1] : null;
+}
+
+// Veľkosť kontextového okna modelu (koľko tokenov vstupu znesie), alebo null.
+async function contextLimit(providerId, key, model) {
+  if (!model) return null;
+  try {
+    if (providerId === "claude") {
+      const m = await claudeClient(key).models.retrieve(model);
+      if (m && m.max_input_tokens) return m.max_input_tokens;
+    } else if (providerId === "gemini") {
+      const res = await fetch(`${baseOf("gemini")}/models/${encodeURIComponent(model)}`, { headers: { "x-goog-api-key": key } });
+      if (res.ok) {
+        const j = await res.json();
+        if (j.inputTokenLimit) return j.inputTokenLimit;
+      }
+    } else {
+      const res = await fetch(`${baseOf(providerId)}/models/${encodeURIComponent(model)}`, { headers: { authorization: `Bearer ${key}` } });
+      if (res.ok) {
+        const j = await res.json();
+        const n = j.context_window || j.context_length || j.max_context_length || (j.data && j.data.context_window);
+        if (Number.isFinite(n) && n > 0) return n;
+      }
+    }
+  } catch {
+    /* záložná tabuľka */
+  }
+  return fallbackLimit(model);
+}
+
 // ---------- výber predvoleného modelu ----------
 
 function versionOf(id) {
@@ -548,4 +652,4 @@ async function listModels(providerId, key) {
   return Array.from(new Set(ids)).sort();
 }
 
-module.exports = { PROVIDERS, PRESETS, BUILTIN_IDS, setCustom, isCustom, byId, stream, listModels, pickDefault, normalize, ProviderError, friendlyError };
+module.exports = { PROVIDERS, PRESETS, BUILTIN_IDS, setCustom, isCustom, byId, stream, listModels, countTokens, contextLimit, estimateTokens, pickDefault, normalize, ProviderError, friendlyError };

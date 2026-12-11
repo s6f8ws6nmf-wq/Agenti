@@ -1,7 +1,8 @@
 // Bočný panel s nastaviteľnou veľkosťou:
 //  - ťahadlo na pravom okraji mení šírku panela (zvlášť pre zoznam rozhovorov a zvlášť
 //    pre stránky Sťahovanie / Útrata / Nastavenia),
-//  - ťahadlá medzi sekciami menia výšku sekcií Obľúbené a Na webe (Rozhovory zaberú zvyšok).
+//  - ťahadlá medzi sekciami menia výšku sekcií Obľúbené a Na webe (Rozhovory zaberú zvyšok;
+//    ak žiadne nie sú, zvyšok zaberie sekcia Na webe).
 // Dvojklik na ťahadlo vráti predvolenú veľkosť. Veľkosti sa pamätajú v tomto počítači.
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -100,7 +101,7 @@
     const convs = $("convs");
     const el = $(sec.id);
     // voľné miesto = aktuálna výška sekcie + to, čo majú Rozhovory nad minimum
-    return Math.max(MIN_SECTION, el.getBoundingClientRect().height + convs.getBoundingClientRect().height - MIN_CONVS);
+    return Math.max(MIN_SECTION, el.getBoundingClientRect().height + convs.getBoundingClientRect().height - (convs.classList.contains("empty") ? 0 : MIN_CONVS));
   }
 
   function makeSplit(sec) {
