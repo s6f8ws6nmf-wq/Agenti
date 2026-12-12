@@ -1200,6 +1200,7 @@ function registerIpc() {
     if (rect) web.layout({ x: rect.x * zoom, y: rect.y * zoom, width: rect.width * zoom, height: rect.height * zoom });
     return true;
   });
+  handle("web:freeze", (on) => web.freeze(Boolean(on)));
   handle("favorites:list", () => favoritesList());
   handle("favorites:save", (list) => {
     settings.favorites = sanitizeFavorites(list);

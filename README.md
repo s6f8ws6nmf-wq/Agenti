@@ -50,7 +50,7 @@ Predtým **Agenti** (1.x) – webové stránky agentov, prepínanie v menu aplik
   iný prehliadač (Chrome, Firefox), skutočnú identitu Electronu akceptuje.
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
 
-## Agenti 2.17.0 (predtým Agenti 2.0)
+## Agenti 2.17.1 (predtým Agenti 2.0)
 
 ### Ako začať
 
@@ -66,6 +66,14 @@ vlož API kľúč. Agenti ho overia a uloží zašifrovaný v Kľúčenke macOS:
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+### Novinky v 2.17.1
+
+- **Opravené zmenšovanie a zväčšovanie bočného panela.** Ťahanie okraja sa už nezasekne, keď
+  kurzor prejde nad webovú stránku agenta (počas ťahania sa na chvíľu ukáže jej snímka).
+- Spodné tlačidlá (Sťahovanie, Tokeny, Nastavenia) ostávajú vždy dole; zvyšok panela vyplní
+  posledná otvorená sekcia (Rozhovory, Na webe alebo Obľúbené) a výšku Obľúbených možno
+  ťahaním meniť aj vtedy, keď nie sú žiadne rozhovory cez API.
 
 ### Novinky v 2.17.0
 

@@ -1,20 +1,20 @@
 {
-  "version": "2.17.0",
-  "date": "2026-12-11",
+  "version": "2.17.1",
+  "date": "2026-12-12",
   "notes": [
-    "Počítadlo tokenov v bočnom paneli (prompt a zostávajúci kontext pre všetkých agentov s API), bez nadpisu Dnes"
+    "Opravené zmenšovanie a zväčšovanie bočného panela"
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.17.0/app.asar",
-      "sha256": "a9bf2dc63eeb5f18d37b6c52a23e6be171ac8fad003d03ae73f1ce4a276c0fed",
-      "size": 4202446
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.17.1/app.asar",
+      "sha256": "fc73437b534640bad5a6f869890e7e49a9ea87fd33a382ba6f07bbd13480675e",
+      "size": 4206355
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.17.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.17.1/electron.icns",
       "sha256": "bb21e57ec80d87b3bd3c0bb5556a3901032b016798b60644edf14fd1f8291f49",
       "size": 428501
     }

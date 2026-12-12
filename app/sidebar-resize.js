@@ -2,7 +2,7 @@
 //  - ťahadlo na pravom okraji mení šírku panela (zvlášť pre zoznam rozhovorov a zvlášť
 //    pre stránky Sťahovanie / Útrata / Nastavenia),
 //  - ťahadlá medzi sekciami menia výšku sekcií Obľúbené a Na webe (Rozhovory zaberú zvyšok;
-//    ak žiadne nie sú, zvyšok zaberie sekcia Na webe).
+//    ak žiadne nie sú, zvyšok zaberie sekcia Na webe, prípadne Obľúbené).
 // Dvojklik na ťahadlo vráti predvolenú veľkosť. Veľkosti sa pamätajú v tomto počítači.
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -59,22 +59,66 @@
     save(k === "page" ? "pageWidth" : "sideWidth", width[k]);
   }
 
+  // webová stránka je natívny panel nad oknom – počas ťahania ju nahradí jej snímka
+  let shot = null;
+  let freezing = null;
+  function freezeWeb() {
+    const host = $("webhost");
+    if (!window.agenti || !window.agenti.webFreeze || !host || host.hidden) return;
+    const w = host.getBoundingClientRect().width;
+    freezing = window.agenti.webFreeze(true).then((url) => {
+      if (!url || !document.body.classList.contains("side-resizing")) return;
+      shot = document.createElement("img");
+      shot.className = "web-shot";
+      shot.alt = "";
+      shot.src = url;
+      shot.style.width = `${w}px`;
+      host.append(shot);
+    }).catch(() => {});
+  }
+  async function thawWeb() {
+    if (!freezing) return;
+    await freezing;
+    freezing = null;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // nové rozmery už odoslané
+    try {
+      await window.agenti.webFreeze(false);
+    } catch {
+      /* nič */
+    }
+    if (shot) shot.remove();
+    shot = null;
+  }
+
   grip.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
-    grip.setPointerCapture(e.pointerId);
+    try {
+      grip.setPointerCapture(e.pointerId);
+    } catch {
+      /* nič */
+    }
     document.body.classList.add("side-resizing");
+    freezeWeb();
     const left = side.getBoundingClientRect().left;
-    const move = (ev) => setWidth(ev.clientX - left);
-    const up = () => {
-      grip.removeEventListener("pointermove", move);
-      grip.removeEventListener("pointerup", up);
-      grip.removeEventListener("pointercancel", up);
-      document.body.classList.remove("side-resizing");
+    // udalosti sa sledujú na celom okne – zachytenie myši sa môže stratiť pri skrytí webovej stránky
+    const move = (ev) => {
+      if (ev.buttons === 0) return; // falošný pohyb pri skrytí webovej stránky
+      setWidth(ev.clientX - left);
     };
-    grip.addEventListener("pointermove", move);
-    grip.addEventListener("pointerup", up);
-    grip.addEventListener("pointercancel", up);
+    const up = () => {
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+      window.removeEventListener("blur", up);
+      if (!document.body.classList.contains("side-resizing")) return;
+      document.body.classList.remove("side-resizing");
+      thawWeb();
+    };
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    window.addEventListener("blur", up);
   });
   grip.addEventListener("dblclick", () => {
     const k = pageMode() ? "page" : "side";
@@ -90,18 +134,41 @@
 
   // ---------- výška sekcií ----------
 
-  // sekcia, jej zoznam (zbalená sekcia = skrytý zoznam) a smer: Obľúbené sú nad Rozhovormi, Na webe pod nimi
+  // Sekcia, jej zoznam (zbalená sekcia = skrytý zoznam) a smer: Obľúbené sú nad Rozhovormi,
+  // Na webe pod nimi. Zvyšok miesta vyplní „výplň“: Rozhovory, a ak žiadne nie sú, sekcia Na webe.
   const SECTIONS = [
     { id: "favs", list: "fav-list", key: "favsHeight", after: true },
     { id: "web-hist", list: "hist-list", key: "histHeight", after: false },
   ];
   const heights = {};
+  const isOpen = (sec) => !$(sec.id).hidden && !$(sec.list).hidden;
+
+  // výplň: Rozhovory; ak nie sú, Na webe; ak ani tá nie je otvorená, Obľúbené
+  function filler() {
+    const convs = $("convs");
+    if (!convs.classList.contains("empty")) return { el: convs, min: MIN_CONVS };
+    for (const sec of [SECTIONS[1], SECTIONS[0]]) if (isOpen(sec)) return { el: $(sec.id), min: MIN_SECTION, sec };
+    return null;
+  }
+
+  // prázdne miesto nad spodnými tlačidlami (keď nič nevypĺňa zvyšok panela)
+  function gap() {
+    const bottom = side.querySelector(".side-bottom");
+    if (!bottom) return 0;
+    let last = 0;
+    for (const c of side.children) {
+      if (c === bottom || c.id === "side-resizer" || c.classList.contains("side-page")) continue;
+      const r = c.getBoundingClientRect();
+      if (r.height) last = Math.max(last, r.bottom);
+    }
+    return Math.max(0, bottom.getBoundingClientRect().top - last);
+  }
 
   function maxFor(sec) {
-    const convs = $("convs");
     const el = $(sec.id);
-    // voľné miesto = aktuálna výška sekcie + to, čo majú Rozhovory nad minimum
-    return Math.max(MIN_SECTION, el.getBoundingClientRect().height + convs.getBoundingClientRect().height - (convs.classList.contains("empty") ? 0 : MIN_CONVS));
+    const f = filler();
+    const spare = f && f.el !== el ? Math.max(0, f.el.getBoundingClientRect().height - f.min) : 0;
+    return Math.max(MIN_SECTION, el.getBoundingClientRect().height + spare + gap());
   }
 
   function makeSplit(sec) {
@@ -130,17 +197,22 @@
       s.classList.add("active");
       const startY = e.clientY;
       const startH = el.getBoundingClientRect().height;
-      const move = (ev) => setH(startH + (sec.after ? ev.clientY - startY : startY - ev.clientY));
+      const move = (ev) => {
+        if (ev.buttons === 0) return; // falošný pohyb pri skrytí webovej stránky
+        setH(startH + (sec.after ? ev.clientY - startY : startY - ev.clientY));
+      };
       const up = () => {
-        s.removeEventListener("pointermove", move);
-        s.removeEventListener("pointerup", up);
-        s.removeEventListener("pointercancel", up);
+        window.removeEventListener("pointermove", move, true);
+        window.removeEventListener("pointerup", up, true);
+        window.removeEventListener("pointercancel", up, true);
+        window.removeEventListener("blur", up);
         document.body.classList.remove("split-resizing");
         s.classList.remove("active");
       };
-      s.addEventListener("pointermove", move);
-      s.addEventListener("pointerup", up);
-      s.addEventListener("pointercancel", up);
+      window.addEventListener("pointermove", move, true);
+      window.addEventListener("pointerup", up, true);
+      window.addEventListener("pointercancel", up, true);
+      window.addEventListener("blur", up);
     });
     s.addEventListener("dblclick", () => {
       heights[sec.id] = 0;
@@ -160,15 +232,17 @@
   function sync() {
     if (syncing) return;
     syncing = true;
+    const f = filler();
     for (const sec of SECTIONS) {
       const el = $(sec.id);
-      const open = !el.hidden && !$(sec.list).hidden;
-      sec.split.hidden = !open;
-      const h = open && heights[sec.id];
+      const isFiller = Boolean(f && f.sec === sec); // výplň má vždy zvyšok miesta, ťahadlo netreba
+      sec.split.hidden = !isOpen(sec) || isFiller;
+      el.classList.toggle("fill", isFiller);
+      const h = !sec.split.hidden && heights[sec.id];
       el.classList.toggle("sized", Boolean(h));
       el.style.height = h ? `${h}px` : "";
     }
-    // po zmenšení okna: sekcie nesmú vytlačiť Rozhovory
+    // po zmenšení okna: sekcie nesmú vytlačiť výplň
     for (const sec of SECTIONS) {
       const el = $(sec.id);
       if (!heights[sec.id] || sec.split.hidden) continue;
@@ -183,6 +257,7 @@
     makeSplit(sec);
   }
   const mo = new MutationObserver(sync);
+  mo.observe($("convs"), { attributes: true, attributeFilter: ["class"] });
   for (const sec of SECTIONS) {
     mo.observe($(sec.id), { attributes: true, attributeFilter: ["hidden"] });
     mo.observe($(sec.list), { attributes: true, attributeFilter: ["hidden"] });

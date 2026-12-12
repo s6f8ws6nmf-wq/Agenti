@@ -437,9 +437,33 @@ function show(id) {
   lastUsed.set(current[id] || id, Date.now());
   if (!win.contentView.children.includes(view)) win.contentView.addChildView(view);
   applyBounds();
+  frozen = false;
   view.setVisible(true);
   view.webContents.focus();
   return stateOf(id);
+}
+
+// Počas ťahania okraja bočného panela: webová stránka (natívny panel nad oknom) by inak
+// zachytila myš, keď sa kurzor dostane nad ňu. Panel sa preto dočasne skryje a namiesto neho
+// sa ukáže jeho snímka (vráti sa ako data URL).
+let frozen = false;
+async function freeze(on) {
+  const view = activeId && viewOf(activeId);
+  if (!on) {
+    frozen = false;
+    if (view) view.setVisible(true);
+    return null;
+  }
+  if (!view || frozen) return null;
+  frozen = true;
+  let url = null;
+  try {
+    url = (await view.webContents.capturePage()).toDataURL();
+  } catch {
+    /* bez snímky */
+  }
+  if (frozen) view.setVisible(false);
+  return url;
 }
 
 function layout(rect) {
@@ -612,4 +636,4 @@ function remove(id) {
 
 const downloadURL = (url) => ses && ses.downloadURL(url);
 
-module.exports = { insertText, historyList, removeHistory, openUrl, downloadURL, SITES, setSites, remove, ELECTRON_UA, CHROME_UA, isGoogle, userAgentFor, init, show, layout, navigate, clearData, reset, stateOf };
+module.exports = { freeze, insertText, historyList, removeHistory, openUrl, downloadURL, SITES, setSites, remove, ELECTRON_UA, CHROME_UA, isGoogle, userAgentFor, init, show, layout, navigate, clearData, reset, stateOf };

@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld("agenti", {
 
   webShow: invoke("web:show"),
   webLayout: invoke("web:layout"),
+  webFreeze: invoke("web:freeze"),
   webNav: invoke("web:nav"),
   webClear: invoke("web:clear"),
   getDownloads: invoke("downloads:get"),
