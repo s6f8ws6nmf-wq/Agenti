@@ -230,11 +230,67 @@ async function* sseEvents(res, signal) {
 
 // ---------- Claude (Anthropic SDK) ----------
 
+// ---------- limity tokenov u poskytovateľa (z hlavičiek odpovedí) ----------
+// Anthropic: anthropic-ratelimit-input-tokens-*, OpenAI / xAI / Groq: x-ratelimit-*-tokens.
+// Gemini tieto hlavičky neposiela.
+
+const rateLimits = {}; // agent -> { remaining, limit, resetAt, at }
+
+function parseDuration(v) {
+  // "6m0s", "1.5s", "250ms", "2h1m" -> milisekundy
+  let ms = 0;
+  let hit = false;
+  for (const [, n, u] of String(v).matchAll(/([\d.]+)(ms|h|m|s)/g)) {
+    hit = true;
+    ms += parseFloat(n) * { ms: 1, s: 1000, m: 60000, h: 3600000 }[u];
+  }
+  return hit ? ms : null;
+}
+
+function recordRate(providerId, headers) {
+  if (!headers || typeof headers.get !== "function") return;
+  const num = (name) => {
+    const v = headers.get(name);
+    const n = v === null || v === undefined || v === "" ? NaN : Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  let remaining;
+  let limit;
+  let resetAt = null;
+  if (providerId === "claude") {
+    const pre = num("anthropic-ratelimit-input-tokens-remaining") !== null ? "anthropic-ratelimit-input-tokens" : "anthropic-ratelimit-tokens";
+    remaining = num(`${pre}-remaining`);
+    limit = num(`${pre}-limit`);
+    const r = Date.parse(headers.get(`${pre}-reset`) || "");
+    if (Number.isFinite(r)) resetAt = r;
+  } else {
+    remaining = num("x-ratelimit-remaining-tokens");
+    limit = num("x-ratelimit-limit-tokens");
+    const d = parseDuration(headers.get("x-ratelimit-reset-tokens") || "");
+    if (d !== null) resetAt = Date.now() + d;
+  }
+  if (remaining === null) return;
+  rateLimits[providerId] = { remaining, limit, resetAt, at: Date.now() };
+}
+
+// Posledný známy limit; po jeho obnovení (resetAt) sa počíta s plným limitom.
+function rateOf(providerId) {
+  const r = rateLimits[providerId];
+  if (!r) return null;
+  if (r.resetAt && Date.now() >= r.resetAt && r.limit) return { ...r, remaining: r.limit, resetAt: null };
+  return { ...r };
+}
+
 function claudeClient(key) {
   return new Anthropic({
     apiKey: key,
     baseURL: TEST_BASE.claude || undefined,
     maxRetries: 2,
+    fetch: async (url, init) => {
+      const res = await fetch(url, init);
+      if (/\/v1\/messages(\?|$)/.test(String(url))) recordRate("claude", res.headers);
+      return res;
+    },
   });
 }
 
@@ -365,6 +421,7 @@ async function streamOpenAI(providerId, { key, model, system, messages, signal }
     if (signal && signal.aborted) throw err;
     throw new ProviderError(friendlyError(providerId, 0), 0);
   }
+  recordRate(providerId, res.headers);
   if (!res.ok) throw await httpError(providerId, res);
 
   let text = "";
@@ -652,4 +709,4 @@ async function listModels(providerId, key) {
   return Array.from(new Set(ids)).sort();
 }
 
-module.exports = { PROVIDERS, PRESETS, BUILTIN_IDS, setCustom, isCustom, byId, stream, listModels, countTokens, contextLimit, estimateTokens, pickDefault, normalize, ProviderError, friendlyError };
+module.exports = { PROVIDERS, PRESETS, BUILTIN_IDS, setCustom, isCustom, byId, stream, listModels, countTokens, contextLimit, rateOf, estimateTokens, pickDefault, normalize, ProviderError, friendlyError };

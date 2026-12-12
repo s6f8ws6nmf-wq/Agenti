@@ -50,7 +50,7 @@ Predtým **Agenti** (1.x) – webové stránky agentov, prepínanie v menu aplik
   iný prehliadač (Chrome, Firefox), skutočnú identitu Electronu akceptuje.
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
 
-## Agenti 2.17.1 (predtým Agenti 2.0)
+## Agenti 2.18.0 (predtým Agenti 2.0)
 
 ### Ako začať
 
@@ -66,6 +66,14 @@ vlož API kľúč. Agenti ho overia a uloží zašifrovaný v Kľúčenke macOS:
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+### Novinky v 2.18.0
+
+- Prehľad **Tokeny** ukazuje aj **limit u poskytovateľa**: koľko tokenov ešte smieš poslať
+  za minútu a kedy sa limit obnoví (Claude, ChatGPT, Grok, Groq – číta sa z poslednej odpovede API;
+  Gemini ho neoznamuje).
+- Ak je prompt väčší než zostávajúci limit, riadok sa zafarbí na červeno s upozornením,
+  že API by odpovedalo chybou 429 – stačí chvíľu počkať.
 
 ### Novinky v 2.17.1
 

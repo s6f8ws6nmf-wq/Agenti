@@ -1664,7 +1664,9 @@
   }
 
   function levelOf(r) {
-    if (!r || !r.limit) return "";
+    if (!r) return "";
+    if (r.rate && r.tokens > r.rate.remaining) return "over";
+    if (!r.limit) return "";
     const f = r.tokens / r.limit;
     return f >= 0.95 ? "over" : f >= 0.75 ? "warn" : "";
   }
@@ -1687,7 +1689,7 @@
       const lv = levelOf(r);
       if (lv) b.classList.add(lv);
       b.title = tokRows
-        .map((x) => `${x.name}: ${x.exact ? "" : "≈"}${fmtFull(x.tokens)} tokenov${x.prompt ? ` (prompt ${fmtFull(x.prompt)})` : ""}${x.limit ? `, zostáva ${fmtFull(x.remaining)} z ${fmtFull(x.limit)}` : ""}`)
+        .map((x) => `${x.name}: ${x.exact ? "" : "≈"}${fmtFull(x.tokens)} tokenov${x.prompt ? ` (prompt ${fmtFull(x.prompt)})` : ""}${x.limit ? `, zostáva ${fmtFull(x.remaining)} z ${fmtFull(x.limit)}` : ""}${x.rate ? `, limit za minútu ${fmtFull(x.rate.remaining)}` : ""}`)
         .join("\n");
     }
     if (sidePage === "usage") renderTokenTable();
@@ -1697,6 +1699,33 @@
     const fill = el("i");
     fill.style.width = `${pct}%`;
     return el("i", { class: "tok-meter", title }, fill);
+  }
+
+  // limit tokenov za minútu u poskytovateľa (z poslednej odpovede); Gemini ho neposiela
+  // po čase obnovenia sa limit u poskytovateľa vráti na plnú hodnotu
+  function liveRate(r) {
+    const rt = r.rate;
+    if (rt && rt.resetAt && Date.now() >= rt.resetAt && rt.limit) return { ...rt, remaining: rt.limit, resetAt: null };
+    return rt;
+  }
+  setInterval(() => {
+    if (!tokRows.some((r) => r.rate && r.rate.resetAt)) return;
+    for (const r of tokRows) r.rate = liveRate(r);
+    renderTokens();
+  }, 5000);
+
+  function rateLine(r) {
+    const rt = liveRate(r);
+    if (!rt) return el("div", { class: "tok-rate small" }, r.id === "gemini" ? "Limit za minútu Gemini neoznamuje." : "Limit za minútu sa ukáže po prvej odpovedi.");
+    const secs = rt.resetAt ? Math.max(0, Math.ceil((rt.resetAt - Date.now()) / 1000)) : 0;
+    const wait = secs ? ` · obnoví sa o ${secs < 90 ? `${secs} s` : `${Math.ceil(secs / 60)} min`}` : "";
+    const over = r.tokens > rt.remaining;
+    return el(
+      "div",
+      { class: `tok-rate small${over ? " over" : ""}` },
+      `Limit u poskytovateľa: ${fmtFull(rt.remaining)}${rt.limit ? ` z ${fmtFull(rt.limit)}` : ""} tokenov/min${wait}`,
+      over ? el("div", {}, "Prompt je väčší než zostávajúci limit – počkaj na obnovenie, inak API odpovie chybou 429.") : "",
+    );
   }
 
   function renderTokenTable() {
@@ -1724,6 +1753,7 @@
             el("span", {}, "Zostáva ", el("b", {}, r.limit ? `${approx}${fmtFull(r.remaining)}` : "neznáme")),
           ),
           r.limit ? meterOf(pct, `${nf(pct, 1)} % z ${fmtFull(r.limit)} tokenov`) : "",
+          rateLine(r),
         ),
       );
     }

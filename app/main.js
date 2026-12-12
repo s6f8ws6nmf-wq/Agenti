@@ -796,6 +796,7 @@ async function countFor(id, conv, draft) {
     exact: total.exact && hist.exact,
     limit,
     remaining: limit ? Math.max(0, limit - total.tokens) : null,
+    rate: providers.rateOf(id), // limit tokenov za minútu u poskytovateľa (z poslednej odpovede)
   };
 }
 

@@ -402,6 +402,7 @@ select:focus, input.text:focus, #system:focus { border-color: color-mix(in srgb,
 .tok-row.warn .tok-meter > i { background: #e0a100; }
 .tok-row.over .tok-meter > i { background: var(--danger); }
 .tok-spend-title { margin-top: 18px; }
+.tok-rate.over { color: var(--danger); }
 .spend { position: relative; }
 .spend.over .side-val { color: var(--danger); }
 .spend .side-meter > i { background: var(--ok); }

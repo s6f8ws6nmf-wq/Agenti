@@ -1,20 +1,20 @@
 {
-  "version": "2.17.1",
+  "version": "2.18.0",
   "date": "2026-12-12",
   "notes": [
-    "Opravené zmenšovanie a zväčšovanie bočného panela"
+    "Tokeny: aj zostávajúci limit u poskytovateľa (tokeny za minútu) s upozornením pred chybou 429"
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.17.1/app.asar",
-      "sha256": "fc73437b534640bad5a6f869890e7e49a9ea87fd33a382ba6f07bbd13480675e",
-      "size": 4206355
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.18.0/app.asar",
+      "sha256": "40422fe8ec205bb7d7a07b36ea00005d47acc1eb7e20331d6d99c907ba538568",
+      "size": 4210267
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.17.1/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.18.0/electron.icns",
       "sha256": "bb21e57ec80d87b3bd3c0bb5556a3901032b016798b60644edf14fd1f8291f49",
       "size": 428501
     }
