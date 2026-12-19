@@ -135,6 +135,17 @@ final class Store: ObservableObject {
         s.favorites.insert(Favorite(text: c.title, kind: "conv", agent: agent, conv: c.id), at: 0)
     }
 
+    /// premenuje obľúbenú položku (pri pripnutom rozhovore cez API aj samotný rozhovor)
+    func renameFavorite(_ id: UUID, to name: String) {
+        let t = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, let i = s.favorites.firstIndex(where: { $0.id == id }) else { return }
+        s.favorites[i].text = t
+        if s.favorites[i].kind == "conv", let cid = s.favorites[i].conv, let c = convs.firstIndex(where: { $0.id == cid }) {
+            convs[c].title = t
+            saveConvs()
+        }
+    }
+
     func unpinConv(_ id: UUID) { s.favorites.removeAll { $0.kind == "conv" && $0.conv == id } }
 
     /// adresa rozhovoru na stránke agenta (len ak ide o rozhovor, nie úvodná stránka)

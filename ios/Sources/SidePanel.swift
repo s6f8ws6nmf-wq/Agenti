@@ -14,6 +14,8 @@ struct SidePanel: View {
     @State private var addingFav = false
     @State private var info = ""
     @State private var path: [Page] = []
+    @State private var renaming: Favorite?
+    @State private var renameText = ""
 
     enum Page: Hashable { case downloads, usage }
 
@@ -61,6 +63,19 @@ struct SidePanel: View {
                 }
             }
         }
+        .alert(renaming?.isPrompt == true ? "Upraviť prompt" : "Premenovať", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Názov", text: $renameText)
+            Button("Zrušiť", role: .cancel) { renaming = nil }
+            Button("Uložiť") {
+                if let f = renaming { store.renameFavorite(f.id, to: renameText) }
+                renaming = nil
+            }
+        }
+    }
+
+    private func startRename(_ f: Favorite) {
+        renameText = f.text
+        renaming = f
     }
 
     private func newChat() {
@@ -119,10 +134,14 @@ struct SidePanel: View {
         Section {
             ForEach(store.s.favorites.filter { match($0.text) }) { f in
                 favRow(f)
+                    .swipeActions(edge: .leading) {
+                        Button { startRename(f) } label: { Label(f.isPrompt ? "Upraviť" : "Premenovať", systemImage: "pencil") }.tint(.blue)
+                    }
                     .swipeActions {
                         Button(role: .destructive) { store.s.favorites.removeAll { $0.id == f.id } } label: { Label(f.isPrompt ? "Odstrániť" : "Odopnúť", systemImage: f.isPrompt ? "trash" : "pin.slash") }
                     }
                     .contextMenu {
+                        Button { startRename(f) } label: { Label(f.isPrompt ? "Upraviť text" : "Premenovať", systemImage: "pencil") }
                         if f.isPrompt {
                             Button { use(f.text) } label: { Label("Vložiť", systemImage: "text.insert") }
                             Button { UIPasteboard.general.string = f.text; info = "Skopírované" } label: { Label("Kopírovať", systemImage: "doc.on.doc") }

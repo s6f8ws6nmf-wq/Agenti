@@ -1,3 +1,6 @@
+Agenti 1.1.1
+• Pripnuté rozhovory (aj prompty) v Obľúbených sa dajú premenovať: potiahni riadok doprava a ťukni na Premenovať, alebo ho podrž.
+
 Agenti 1.1.0
 • Bočný panel ako na Macu: Obľúbené (prompty aj pripnuté rozhovory), Na webe, Rozhovory cez API a dole Sťahovanie, Útrata a Nastavenia.
 • Rozhovory si môžeš pripnúť: potiahni riadok doprava, podrž ho, alebo v ponuke ⋯ › Pripnúť rozhovor. Pripnuté sú hore v Obľúbených.
