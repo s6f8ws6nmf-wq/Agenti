@@ -1,0 +1,72 @@
+name: iOS – Agenti (.ipa)
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'scripts/ios-source.py', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"   # veľké .zip súbory pre Mac netreba
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Build info
+        run: |
+          printf 'enum BuildInfo {\n    static let commit = "%s"\n    static let date = "%s"\n}\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ios/Sources/BuildInfo.swift
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -project Agenti.xcodeproj -scheme Agenti -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log | grep -E "error:|warning: .*(deprecated|unavailable)|\*\* BUILD" || true
+          grep -q "\*\* BUILD SUCCEEDED \*\*" build.log
+
+      - name: Show errors
+        if: failure()
+        run: grep -E "error:" -A3 ios/build.log | head -150 || true
+
+      - name: Package .ipa
+        run: |
+          cd ios
+          rm -rf Payload && mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Agenti.app Payload/
+          zip -qry Agenti.ipa Payload
+          ls -la Agenti.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agenti-ipa
+          path: ios/Agenti.ipa
+
+      - name: Publish (GitHub Release "ios" + sidestore.json)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git checkout -- ios/Sources/BuildInfo.swift
+          gh release view ios >/dev/null 2>&1 || gh release create ios --title "iPhone – Agenti" --notes "Najnovšia appka Agenti pre iPhone a iPad (.ipa) na inštaláciu cez Sideloadly alebo SideStore." --prerelease
+          gh release upload ios ios/Agenti.ipa --clobber
+          python3 scripts/ios-source.py ios/Agenti.ipa > sidestore.json
+          gh release upload ios sidestore.json --clobber

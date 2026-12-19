@@ -1,0 +1,229 @@
+import SwiftUI
+
+@main
+struct AgentiApp: App {
+    @StateObject private var store: Store
+    @StateObject private var web: WebManager
+    @StateObject private var chat: ChatEngine
+
+    init() {
+        let s = Store()
+        let w = WebManager()
+        w.store = s
+        _store = StateObject(wrappedValue: s)
+        _web = StateObject(wrappedValue: w)
+        _chat = StateObject(wrappedValue: ChatEngine(store: s))
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(store)
+                .environmentObject(web)
+                .environmentObject(chat)
+                .tint(Color.agentiAccent)
+        }
+    }
+}
+
+extension Color {
+    static let agentiAccent = Color(hex: "#f2621f")!
+}
+
+struct RootView: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var web: WebManager
+    @EnvironmentObject var chat: ChatEngine
+    @Environment(\.scenePhase) private var phase
+    @State private var showPanel = false
+    @State private var showSettings = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TopBar(showPanel: $showPanel, showSettings: $showSettings)
+            UpdateBanner().padding(.horizontal, 10).padding(.bottom, 4)
+            ZStack {
+                WebContainer(manager: web)
+                    .opacity(isWeb ? 1 : 0)
+                    .allowsHitTesting(isWeb)
+                if isWeb, !web.errorText.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "wifi.exclamationmark").font(.largeTitle).foregroundColor(.secondary)
+                        Text(web.errorText).multilineTextAlignment(.center).foregroundColor(.secondary)
+                        Button("Skúsiť znova") { web.reload() }.buttonStyle(.borderedProminent)
+                    }
+                    .padding(30)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(.systemBackground))
+                }
+                if !isWeb { ChatView() }
+            }
+        }
+        .sheet(isPresented: $showPanel) { SidePanel(showSettings: $showSettings) }
+        .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(item: $web.popup) { p in
+            NavigationStack {
+                PopupWebView(view: p.view)
+                    .ignoresSafeArea(edges: .bottom)
+                    .navigationTitle(p.view.url?.host ?? "")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zavrieť") { web.popup = nil } } }
+            }
+        }
+        .sheet(item: $web.external) { url in SafariView(url: url).ignoresSafeArea() }
+        .fullScreenCover(isPresented: Binding(get: { !store.s.onboarded }, set: { _ in })) { Onboarding() }
+        .onAppear(perform: sync)
+        .onChange(of: store.s.selection) { _ in sync() }
+        .onChange(of: store.webAgents.map(\.id)) { ids in
+            web.prune(keep: Set(ids))
+            sync()
+        }
+        .onChange(of: phase) { p in if p == .active { Task { await store.checkForUpdate() } } }
+        .task { await store.checkForUpdate() }
+    }
+
+    private var isWeb: Bool { store.s.selection != "api" }
+
+    /// zobrazí vybraného agenta (ak už nie je na webe, prepne na prvého dostupného)
+    private func sync() {
+        if store.s.selection == "api" {
+            if store.apiAgents.isEmpty, let first = store.webAgents.first { store.s.selection = first.id }
+            return
+        }
+        if let a = store.webAgents.first(where: { $0.id == store.s.selection }) {
+            web.show(a)
+        } else if let first = store.webAgents.first {
+            store.s.selection = first.id
+        } else if !store.apiAgents.isEmpty {
+            store.s.selection = "api"
+        }
+    }
+}
+
+// MARK: - horná lišta: panel, prepínač agentov, ponuka
+
+struct TopBar: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var web: WebManager
+    @EnvironmentObject var chat: ChatEngine
+    @Binding var showPanel: Bool
+    @Binding var showSettings: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button { showPanel = true } label: { Image(systemName: "sidebar.left").font(.system(size: 18)) }
+                .frame(width: 36, height: 36)
+                .accessibilityLabel("Bočný panel")
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(store.webAgents) { a in
+                            chip(id: a.id, label: a.name) { AgentIcon(agent: a, size: 18) }
+                        }
+                        if !store.apiAgents.isEmpty {
+                            chip(id: "api", label: store.apiAgents.count > 1 ? "API" : "API · \(store.apiAgents[0].name)") { APIIcon(size: 18) }
+                        }
+                    }
+                    .padding(.horizontal, 2)
+                }
+                .onAppear { proxy.scrollTo(store.s.selection, anchor: .center) }
+                .onChange(of: store.s.selection) { id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
+            }
+            menu
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+
+    private func chip<I: View>(id: String, label: String, @ViewBuilder icon: () -> I) -> some View {
+        let on = store.s.selection == id
+        return Button {
+            if on, id != "api", let a = store.agent(id) { web.home(a) } else { store.s.selection = id }
+        } label: {
+            HStack(spacing: 6) {
+                icon()
+                Text(label).font(.subheadline.weight(on ? .semibold : .regular)).lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(on ? Color(.secondarySystemFill) : Color.clear)
+            .clipShape(Capsule())
+            .foregroundColor(.primary)
+        }
+        .id(id)
+        .contextMenu {
+            if id != "api", let a = store.agent(id) {
+                Button { store.s.selection = id; web.home(a) } label: { Label("Nový rozhovor", systemImage: "square.and.pencil") }
+            }
+        }
+    }
+
+    private var menu: some View {
+        Menu {
+            if store.s.selection == "api" {
+                Button { chat.newConversation() } label: { Label("Nový rozhovor", systemImage: "square.and.pencil") }
+            } else if let a = store.agent(store.s.selection) {
+                Button { web.home(a) } label: { Label("Nový rozhovor", systemImage: "square.and.pencil") }
+                Button { web.back() } label: { Label("Späť", systemImage: "chevron.backward") }.disabled(!web.canBack)
+                Button { web.forward() } label: { Label("Dopredu", systemImage: "chevron.forward") }.disabled(!web.canForward)
+                Button { web.reload() } label: { Label("Obnoviť", systemImage: "arrow.clockwise") }
+                if let u = web.active?.url {
+                    ShareLink(item: u) { Label("Zdieľať odkaz", systemImage: "square.and.arrow.up") }
+                    Button { UIApplication.shared.open(u) } label: { Label("Otvoriť v Safari", systemImage: "safari") }
+                }
+            }
+            Divider()
+            Button { showSettings = true } label: { Label("Nastavenia", systemImage: "gearshape") }
+        } label: {
+            ZStack {
+                Image(systemName: "ellipsis.circle").font(.system(size: 20))
+                if web.loading && store.s.selection != "api" { ProgressView().scaleEffect(0.6).offset(x: 12, y: 12) }
+            }
+            .frame(width: 36, height: 36)
+        }
+    }
+}
+
+// MARK: - prvé spustenie
+
+struct Onboarding: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    Image("AboutIcon").resizable().frame(width: 96, height: 96).clipShape(RoundedRectangle(cornerRadius: 22))
+                        .shadow(radius: 6, y: 3).padding(.top, 30)
+                    Text("Vitaj v Agenti").font(.largeTitle.bold())
+                    Text("Všetci AI agenti v jednej appke. Prepínaš ich hore jedným ťuknutím a každý si pamätá prihlásenie aj otvorený rozhovor.")
+                        .multilineTextAlignment(.center).foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 14) {
+                        row("globe", "Cez web", "Stránka agenta – prihlásiš sa svojím účtom (predplatné alebo zadarmo).")
+                        row("key.fill", "Cez API", "Vložíš API kľúč a pýtaš sa jedného alebo všetkých agentov naraz. Kľúč je v Kľúčenke.")
+                        row("star.fill", "Obľúbené", "Pripni si prompty a vkladaj ich jedným ťuknutím.")
+                        row("number", "Tokeny", "Pri API vidíš, koľko tokenov zaberie otázka a koľko ešte zostáva.")
+                    }
+                    .padding()
+                    .background(Color(.secondarySystemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    Text("Agentov a API kľúče nastavíš v ponuke ⋯ › Nastavenia.").font(.footnote).foregroundColor(.secondary)
+                    Button { store.s.onboarded = true } label: { Text("Začať").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6) }
+                        .buttonStyle(.borderedProminent)
+                }
+                .padding(24)
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+    private func row(_ icon: String, _ title: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon).foregroundColor(.agentiAccent).frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(text).font(.subheadline).foregroundColor(.secondary)
+            }
+        }
+    }
+}

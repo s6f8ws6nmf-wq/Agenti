@@ -1,0 +1,39 @@
+name: Agenti
+options:
+  bundleIdPrefix: app.agenti
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Agenti:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.agenti.ios
+        PRODUCT_NAME: Agenti
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Agenti
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        LSApplicationQueriesSchemes: [sidestore, altstore]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSCameraUsageDescription: "Fotoaparát môžu použiť stránky agentov, keď im chceš poslať fotku."
+        NSMicrophoneUsageDescription: "Mikrofón môžu použiť stránky agentov na hlasový rozhovor alebo diktovanie."
+        NSPhotoLibraryAddUsageDescription: "Obrázky od agentov sa dajú uložiť do Fotiek."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true

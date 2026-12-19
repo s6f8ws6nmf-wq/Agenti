@@ -1,0 +1,5 @@
+Agenti 1.0 pre iPhone a iPad – prvá verzia.
+• Agenti cez web: Claude, ChatGPT, Grok, Gemini a ďalší (Arena, Perplexity, Le Chat, DeepSeek, Copilot, Meta AI, Qwen, Kimi, Hugging Face…). Prihlásenie ostáva zapamätané, otvorené stránky sa pri prepínaní nenačítavajú nanovo.
+• Rozhovory cez API (Claude, ChatGPT, Grok, Gemini, Groq a vlastní agenti) – jednému agentovi alebo všetkým naraz na porovnanie. Kľúče sú v Kľúčenke.
+• Počítadlo tokenov: koľko zaberie prompt a koľko zostáva v kontexte modelu.
+• Obľúbené prompty a posledné rozhovory z webu.
