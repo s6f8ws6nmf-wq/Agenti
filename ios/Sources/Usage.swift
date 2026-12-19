@@ -91,6 +91,8 @@ struct UsageView: View {
         return set.sorted(by: >)
     }
 
+    private func monthName(_ d: Date) -> String { d.formatted(.dateTime.month(.wide).year()) }
+
     private var entries: [UsageEntry] {
         store.usage.filter { Calendar.current.isDate($0.t, equalTo: month, toGranularity: .month) }
     }
@@ -108,6 +110,32 @@ struct UsageView: View {
         return d.values.sorted { ($0.cost ?? -1) > ($1.cost ?? -1) }
     }
 
+    private func modelRow(_ r: Row) -> some View {
+        let custom = store.s.prices[r.model]
+        let inputTokens = fmtFull(r.i + r.cr + r.cw)
+        let outputTokens = fmtFull(r.o)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                if let a = store.agent(r.agent) { AgentIcon(agent: a, size: 20) }
+                Text(r.model).lineLimit(1)
+                Spacer()
+                if let c = r.cost { Text(money(c)).bold().monospacedDigit() } else { Text("cena neznáma").font(.caption).foregroundColor(.orange) }
+            }
+            Text("vstup \(inputTokens) · výstup \(outputTokens) · \(r.n)× odpoveď").font(.caption).foregroundColor(.secondary)
+            HStack(spacing: 16) {
+                Button(custom != nil ? "Upraviť cenu" : "Zadať cenu") {
+                    pIn = custom.map { String($0.input) } ?? ""
+                    pOut = custom.map { String($0.output) } ?? ""
+                    priceFor = r.model
+                }
+                if custom != nil { Button("Zrušiť vlastnú cenu") { store.s.prices[r.model] = nil } }
+            }
+            .font(.caption)
+            .buttonStyle(.borderless)
+        }
+        .padding(.vertical, 2)
+    }
+
     var body: some View {
         let total = entries.reduce(0.0) { $0 + (Pricing.cost($1, custom: store.s.prices) ?? 0) }
         let limit = store.s.budget ?? 0
@@ -116,7 +144,7 @@ struct UsageView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(money(total)).font(.system(size: 36, weight: .semibold, design: .rounded)).monospacedDigit()
                         .foregroundColor(limit > 0 && total >= limit ? .red : .primary)
-                    Text("\(month.formatted(.dateTime.month(.wide).year())) · \(entries.count) odpovedí").font(.subheadline).foregroundColor(.secondary)
+                    Text("\(monthName(month)) · \(entries.count) odpovedí").font(.subheadline).foregroundColor(.secondary)
                     if limit > 0 {
                         ProgressView(value: min(1, total / limit)).tint(total >= limit ? .red : total >= limit * 0.8 ? .orange : .green)
                         Text("Mesačný limit \(money(limit))").font(.caption).foregroundColor(.secondary)
@@ -125,7 +153,9 @@ struct UsageView: View {
                 .padding(.vertical, 4)
                 if months.count > 1 {
                     Picker("Mesiac", selection: $month) {
-                        ForEach(months, id: \.self) { Text($0.formatted(.dateTime.month(.wide).year())).tag($0) }
+                        ForEach(months, id: \.self) { m in
+                            Text(monthName(m)).tag(m)
+                        }
                     }
                 }
                 HStack {
@@ -139,28 +169,7 @@ struct UsageView: View {
             Section("Podľa modelu") {
                 if rows.isEmpty { Text("V tomto mesiaci zatiaľ žiadne odpovede cez API.").foregroundColor(.secondary).font(.subheadline) }
                 ForEach(rows) { r in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            if let a = store.agent(r.agent) { AgentIcon(agent: a, size: 20) }
-                            Text(r.model).lineLimit(1)
-                            Spacer()
-                            if let c = r.cost { Text(money(c)).bold().monospacedDigit() } else { Text("cena neznáma").font(.caption).foregroundColor(.orange) }
-                        }
-                        Text("vstup \(fmtFull(r.i + r.cr + r.cw)) · výstup \(fmtFull(r.o)) · \(r.n)× odpoveď")
-                            .font(.caption).foregroundColor(.secondary)
-                        HStack(spacing: 16) {
-                            Button(store.s.prices[r.model] != nil ? "Upraviť cenu" : "Zadať cenu") {
-                                let p = store.s.prices[r.model]
-                                pIn = p.map { String($0.input) } ?? ""
-                                pOut = p.map { String($0.output) } ?? ""
-                                priceFor = r.model
-                            }
-                            if store.s.prices[r.model] != nil { Button("Zrušiť vlastnú cenu") { store.s.prices[r.model] = nil } }
-                        }
-                        .font(.caption)
-                        .buttonStyle(.borderless)
-                    }
-                    .padding(.vertical, 2)
+                    modelRow(r)
                 }
             }
 

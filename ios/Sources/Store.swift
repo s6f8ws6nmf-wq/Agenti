@@ -66,41 +66,6 @@ struct Settings: Codable {
     var prices: [String: ModelPrice] = [:]
     var budget: Double?
 
-    private var usageURL: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("spotreba.json")
-    }
-
-    func saveUsage() {
-        let list = usage, url = usageURL
-        DispatchQueue.global(qos: .utility).async {
-            if let d = try? JSONEncoder().encode(list) { try? d.write(to: url, options: [.atomic, .completeFileProtection]) }
-        }
-    }
-
-    // MARK: pripnuté rozhovory
-
-    func isPinnedWeb(_ url: String) -> Bool { s.favorites.contains { $0.kind == "web" && $0.url == url } }
-    func isPinnedConv(_ id: UUID) -> Bool { s.favorites.contains { $0.kind == "conv" && $0.conv == id } }
-
-    func pinWeb(agent: String, url: String, title: String) {
-        guard !isPinnedWeb(url) else { return }
-        let t = title.isEmpty ? (s.webHistory.first { $0.url == url }?.title ?? "") : title
-        s.favorites.insert(Favorite(text: t.isEmpty ? "Rozhovor bez názvu" : t, kind: "web", agent: agent, url: url), at: 0)
-    }
-
-    func unpinWeb(_ url: String) { s.favorites.removeAll { $0.kind == "web" && $0.url == url } }
-
-    func pinConv(_ c: Conversation) {
-        guard !isPinnedConv(c.id) else { return }
-        let agent = Array(Set(c.messages.compactMap(\.agent))).sorted().first
-        s.favorites.insert(Favorite(text: c.title, kind: "conv", agent: agent, conv: c.id), at: 0)
-    }
-
-    func unpinConv(_ id: UUID) { s.favorites.removeAll { $0.kind == "conv" && $0.conv == id } }
-
-    /// adresa rozhovoru na stránke agenta (len ak ide o rozhovor, nie úvodná stránka)
-    func chatURL(agent: String, url: String) -> String? { matchHistory(agent, url)?.url }
-
     init() {}
 
     // staršie uložené nastavenia nemajú nové položky – chýbajúce sa doplnia predvolenými hodnotami
@@ -139,6 +104,41 @@ final class Store: ObservableObject {
     private var convURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("rozhovory.json")
     }
+
+    private var usageURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("spotreba.json")
+    }
+
+    func saveUsage() {
+        let list = usage, url = usageURL
+        DispatchQueue.global(qos: .utility).async {
+            if let d = try? JSONEncoder().encode(list) { try? d.write(to: url, options: [.atomic, .completeFileProtection]) }
+        }
+    }
+
+    // MARK: pripnuté rozhovory
+
+    func isPinnedWeb(_ url: String) -> Bool { s.favorites.contains { $0.kind == "web" && $0.url == url } }
+    func isPinnedConv(_ id: UUID) -> Bool { s.favorites.contains { $0.kind == "conv" && $0.conv == id } }
+
+    func pinWeb(agent: String, url: String, title: String) {
+        guard !isPinnedWeb(url) else { return }
+        let t = title.isEmpty ? (s.webHistory.first { $0.url == url }?.title ?? "") : title
+        s.favorites.insert(Favorite(text: t.isEmpty ? "Rozhovor bez názvu" : t, kind: "web", agent: agent, url: url), at: 0)
+    }
+
+    func unpinWeb(_ url: String) { s.favorites.removeAll { $0.kind == "web" && $0.url == url } }
+
+    func pinConv(_ c: Conversation) {
+        guard !isPinnedConv(c.id) else { return }
+        let agent = Array(Set(c.messages.compactMap(\.agent))).sorted().first
+        s.favorites.insert(Favorite(text: c.title, kind: "conv", agent: agent, conv: c.id), at: 0)
+    }
+
+    func unpinConv(_ id: UUID) { s.favorites.removeAll { $0.kind == "conv" && $0.conv == id } }
+
+    /// adresa rozhovoru na stránke agenta (len ak ide o rozhovor, nie úvodná stránka)
+    func chatURL(agent: String, url: String) -> String? { matchHistory(agent, url)?.url }
 
     init() {
         if let d = UserDefaults.standard.data(forKey: Self.settingsKey), let v = try? JSONDecoder().decode(Settings.self, from: d) {
