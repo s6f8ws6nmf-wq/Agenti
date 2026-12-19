@@ -121,22 +121,8 @@ struct TopBar: View {
             Button { showPanel = true } label: { Image(systemName: "sidebar.left").font(.system(size: 18)) }
                 .frame(width: 36, height: 36)
                 .accessibilityLabel("Bočný panel")
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(store.webAgents) { a in
-                            chip(id: a.id, label: a.name) { AgentIcon(agent: a, size: 18) }
-                        }
-                        if !store.apiAgents.isEmpty {
-                            chip(id: "api", label: store.apiAgents.count > 1 ? "API" : "API · \(store.apiAgents[0].name)") { APIIcon(size: 18) }
-                        }
-                    }
-                    .padding(.horizontal, 2)
-                    .id(store.s.order.joined(separator: ","))
-                }
-                .onAppear { proxy.scrollTo(store.s.selection, anchor: .center) }
-                .onChange(of: store.s.selection) { id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
-            }
+            agentMenu
+            Spacer(minLength: 0)
             menu
         }
         .padding(.horizontal, 8)
@@ -144,28 +130,41 @@ struct TopBar: View {
         .background(.bar)
     }
 
-    private func chip<I: View>(id: String, label: String, @ViewBuilder icon: () -> I) -> some View {
-        let on = store.s.selection == id
-        return Button {
-            if on, id != "api", let a = store.agent(id) { web.home(a) } else { store.s.selection = id }
+    private var currentLabel: String {
+        if store.s.selection == "api" { return store.apiAgents.count > 1 ? "API" : "API · \(store.apiAgents.first?.name ?? "")" }
+        return store.agent(store.s.selection)?.name ?? "Agent"
+    }
+
+    private var agentMenu: some View {
+        Menu {
+            ForEach(store.webAgents) { a in
+                Button {
+                    if store.s.selection == a.id { web.home(a) } else { store.s.selection = a.id }
+                } label: {
+                    if store.s.selection == a.id { Label(a.name, systemImage: "checkmark") } else { Text(a.name) }
+                }
+            }
+            if !store.apiAgents.isEmpty {
+                Button { store.s.selection = "api" } label: {
+                    if store.s.selection == "api" { Label(currentAPI, systemImage: "checkmark") } else { Text(currentAPI) }
+                }
+            }
         } label: {
             HStack(spacing: 6) {
-                icon()
-                Text(label).font(.subheadline.weight(on ? .semibold : .regular)).lineLimit(1)
+                if store.s.selection == "api" { APIIcon(size: 18) }
+                else if let a = store.agent(store.s.selection) { AgentIcon(agent: a, size: 18) }
+                Text(currentLabel).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(on ? Color(.secondarySystemFill) : Color.clear)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Color(.secondarySystemFill))
             .clipShape(Capsule())
             .foregroundColor(.primary)
         }
-        .id(id)
-        .contextMenu {
-            if id != "api", let a = store.agent(id) {
-                Button { store.s.selection = id; web.home(a) } label: { Label("Nový rozhovor", systemImage: "square.and.pencil") }
-            }
-        }
     }
+
+    private var currentAPI: String { store.apiAgents.count > 1 ? "API (všetci)" : "API · \(store.apiAgents.first?.name ?? "")" }
 
     private var menu: some View {
         Menu {
