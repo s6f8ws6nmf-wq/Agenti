@@ -15,6 +15,17 @@ Dve samostatné aplikácie pre macOS Big Sur (11) a novšie, Intel aj Apple Sili
 
 Ktorý Mac máš: → O tomto Macu → Čip (Apple M…) alebo Procesor (Intel).
 
+### Agenti pre iPhone a iPad (iOS 16 a novší)
+
+[**Stiahnuť Agenti.ipa**](https://github.com/s6f8ws6nmf-wq/Agenti/releases/download/ios/Agenti.ipa) – inštalácia cez **Sideloadly** (z Macu) alebo **SideStore / AltStore** v telefóne.
+Zdroj pre SideStore (aktualizácie jedným ťuknutím): `https://github.com/s6f8ws6nmf-wq/Agenti/releases/download/ios/sidestore.json`
+
+- Agenti cez web: Claude, ChatGPT, Grok, Gemini + na pridanie Arena, Perplexity, Le Chat, DeepSeek, Copilot, Meta AI, Qwen, Kimi, Hugging Face či vlastný web. Prihlásenie aj otvorené stránky ostávajú.
+- Rozhovory cez API (Claude, ChatGPT, Grok, Gemini, Groq, vlastní) – jednému agentovi alebo všetkým naraz, odpovede vedľa seba. Kľúče sú v Kľúčenke.
+- Počítadlo tokenov, Obľúbené prompty (vložia sa do stránky agenta aj do rozhovoru), posledné rozhovory z webu.
+- Zdrojový kód je v `ios/` (SwiftUI); .ipa zostavuje GitHub (`.github/workflows/ios.yml`).
+
+
 1. Rozbaľ ZIP dvojklikom.
 2. Pretiahni appku do priečinka **Aplikácie** (inak sa nebude vedieť sama aktualizovať).
 3. Prvýkrát: pravý klik → Otvoriť → Otvoriť.
