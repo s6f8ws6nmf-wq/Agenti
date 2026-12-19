@@ -21,7 +21,7 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     private var views: [String: WKWebView] = [:]
     private var lastUsed: [String: Date] = [:]
     private var observers: [String: [NSKeyValueObservation]] = [:]
-    let container = UIView()
+    let container = FillView()
     weak var store: Store?
     private let maxViews = 6
 
@@ -47,6 +47,8 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         v.navigationDelegate = self
         v.uiDelegate = self
         v.allowsBackForwardNavigationGestures = true
+        v.isOpaque = false
+        v.backgroundColor = .systemBackground
         v.scrollView.keyboardDismissMode = .interactive
         v.translatesAutoresizingMaskIntoConstraints = true
         v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -308,6 +310,14 @@ final class Downloads: NSObject, WKDownloadDelegate {
 }
 
 // MARK: - SwiftUI obaly
+
+/// kontajner, v ktorom stránka vždy vyplní celú plochu (aj po otočení či zmene okrajov)
+final class FillView: UIView {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        for v in subviews where v.frame != bounds { v.frame = bounds }
+    }
+}
 
 struct WebContainer: UIViewRepresentable {
     let manager: WebManager

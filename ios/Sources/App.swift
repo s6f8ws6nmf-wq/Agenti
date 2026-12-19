@@ -43,7 +43,10 @@ struct RootView: View {
             TopBar(showPanel: $showPanel, showSettings: $showSettings)
             UpdateBanner().padding(.horizontal, 10).padding(.bottom, 4)
             ZStack {
+                // stránka siaha až po spodný okraj displeja (pod pruh domovskej obrazovky) –
+                // WebKit si okraje dorovná sám farbou stránky, inak tam ostane čierny pás
                 WebContainer(manager: web)
+                    .ignoresSafeArea(.container, edges: .bottom)
                     .opacity(isWeb ? 1 : 0)
                     .allowsHitTesting(isWeb)
                 if isWeb, !web.errorText.isEmpty {
