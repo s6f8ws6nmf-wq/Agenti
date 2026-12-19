@@ -170,7 +170,8 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         let h = (url.host ?? "").lowercased()
         if h.range(of: #"(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$"#, options: .regularExpression) != nil { return true }
         if ["googleusercontent.com", "gstatic.com", "googleapis.com", "youtube.com", "cloudflare.com", "hcaptcha.com", "recaptcha.net",
-            "microsoft.com", "live.com", "apple.com", "icloud.com"].contains(where: { Agents.hostMatches(h, $0) }) { return true }
+            "microsoft.com", "live.com", "apple.com", "icloud.com",
+            "facebook.com", "facebook.net", "fbcdn.net", "fbsbx.com", "meta.com", "meta.ai", "instagram.com", "messenger.com"].contains(where: { Agents.hostMatches(h, $0) }) { return true }
         return allowedHosts().contains { Agents.hostMatches(h, $0) }
     }
 
@@ -180,7 +181,7 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         if action.targetFrame != nil, action.targetFrame?.isMainFrame == false { decisionHandler(.allow); return }
         if isInApp(url) { decisionHandler(.allow); return }
         decisionHandler(.cancel)
-        if ["http", "https"].contains(url.scheme?.lowercased() ?? "") { external = url } else { UIApplication.shared.open(url) }
+        UIApplication.shared.open(url)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
@@ -212,7 +213,7 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let url = action.request.url else { return nil }
         if !isInApp(url) {
-            external = url
+            UIApplication.shared.open(url)
             return nil
         }
         // odkaz na rovnaký web agenta → otvorí sa v tej istej stránke

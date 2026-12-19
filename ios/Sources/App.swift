@@ -75,7 +75,6 @@ struct RootView: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zavrieť") { web.popup = nil } } }
             }
         }
-        .sheet(item: $web.external) { url in SafariView(url: url).ignoresSafeArea() }
         .fullScreenCover(isPresented: Binding(get: { !store.s.onboarded }, set: { _ in })) { Onboarding() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }

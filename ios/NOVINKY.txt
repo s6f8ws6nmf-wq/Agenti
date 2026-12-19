@@ -1,3 +1,7 @@
+Agenti 1.2.1
+• Prihlásenie do Meta AI (Facebook/Instagram) prebehne priamo v aplikácii, takže po ňom nevyskočí „chyba spojenia“.
+• Všetky odkazy z aplikácie sa otvárajú v Safari.
+
 Agenti 1.2.0
 • Agenti sú v hornej lište ako rozbaľovacie menu (v zozname je poradie z nastavení).
 
