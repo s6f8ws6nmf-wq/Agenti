@@ -4,7 +4,7 @@ import SafariServices
 
 // MARK: - Webové verzie agentov
 // Každý agent má vlastnú stránku (WKWebView). Pri prepínaní sa stránky nenačítavajú nanovo –
-// v pamäti ostane naraz najviac 6 agentov (najdlhšie nepoužitý sa zahodí, prihlásenie ostáva).
+// v pamäti ostane naraz najviac 10 agentov (najdlhšie nepoužitý sa zahodí, prihlásenie ostáva).
 
 @MainActor
 final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
@@ -23,7 +23,7 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     private var observers: [String: [NSKeyValueObservation]] = [:]
     let container = FillView()
     weak var store: Store?
-    private let maxViews = 6
+    private let maxViews = 10
 
     struct PopupPage: Identifiable { let id = UUID(); let view: WKWebView }
 
@@ -63,7 +63,8 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
             v.observe(\.canGoBack, options: [.new]) { [weak self] wv, _ in Task { @MainActor in self?.changed(id, wv) } },
             v.observe(\.isLoading, options: [.new]) { [weak self] wv, _ in Task { @MainActor in self?.changed(id, wv) } },
         ]
-        if let u = URL(string: agent.web) { v.load(URLRequest(url: u)) }
+        if let d = loadState(id) { v.interactionState = d }          // obnoví posledný rozhovor (stránku aj históriu)
+        if v.url == nil, let u = URL(string: agent.web) { v.load(URLRequest(url: u)) }
         trim()
         return v
     }
@@ -88,7 +89,27 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         for id in old.prefix(views.count - maxViews) { discard(id) }
     }
 
+    // MARK: uloženie rozhovorov (prežije zahodenie stránky aj reštart aplikácie)
+
+    private func stateURL(_ id: String) -> URL? {
+        guard let base = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
+        let dir = base.appendingPathComponent("web-state", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(id.replacingOccurrences(of: "/", with: "_") + ".bin")
+    }
+
+    private func loadState(_ id: String) -> Data? { stateURL(id).flatMap { try? Data(contentsOf: $0) } }
+
+    func saveState(_ id: String) {
+        guard let v = views[id], v.url != nil, let d = v.interactionState as? Data, let u = stateURL(id) else { return }
+        try? d.write(to: u, options: .atomic)
+    }
+
+    /// uloží stav všetkých otvorených stránok (pri odchode do pozadia)
+    func saveAll() { for id in views.keys { saveState(id) } }
+
     func discard(_ id: String) {
+        saveState(id)
         views[id]?.removeFromSuperview()
         views[id] = nil
         observers[id] = nil
@@ -103,6 +124,7 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
 
     private func changed(_ id: String, _ v: WKWebView) {
         if let url = v.url?.absoluteString, !url.isEmpty { store?.remember(agent: id, url: url, title: v.title ?? "") }
+        if !v.isLoading { saveState(id) }
         guard id == activeID else { return }
         canBack = v.canGoBack
         canForward = v.canGoForward
@@ -211,6 +233,7 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if webView === active { errorText = "" }
+        if let id = views.first(where: { $0.value === webView })?.key { saveState(id) }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }

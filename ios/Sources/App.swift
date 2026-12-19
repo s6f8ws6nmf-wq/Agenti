@@ -93,7 +93,9 @@ struct RootView: View {
             web.prune(keep: Set(ids))
             sync()
         }
-        .onChange(of: phase) { p in if p == .active { Task { await store.checkForUpdate() } } }
+        .onChange(of: phase) { p in
+            if p == .active { Task { await store.checkForUpdate() } } else { web.saveAll() }
+        }
         .task { await store.checkForUpdate() }
     }
 
