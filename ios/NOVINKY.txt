@@ -1,3 +1,6 @@
+Agenti 1.1.2
+• Horná lišta agentov sa po zmene poradia v nastaveniach hneď prepíše.
+
 Agenti 1.1.1
 • Pripnuté rozhovory (aj prompty) v Obľúbených sa dajú premenovať: potiahni riadok doprava a ťukni na Premenovať, alebo ho podrž.
 

@@ -132,6 +132,7 @@ struct TopBar: View {
                         }
                     }
                     .padding(.horizontal, 2)
+                    .id(store.s.order.joined(separator: ","))
                 }
                 .onAppear { proxy.scrollTo(store.s.selection, anchor: .center) }
                 .onChange(of: store.s.selection) { id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
