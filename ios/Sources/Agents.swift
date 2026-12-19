@@ -69,6 +69,7 @@ enum Agents {
                keyUrl: "https://platform.deepseek.com/api_keys", keyHint: "sk-…"),
         preset("copilot", "Copilot", "Microsoft", "#0f6cbd", web: "https://copilot.microsoft.com/"),
         preset("nolanai", "NolanAI", "scenáre a filmová tvorba", "#7c3aed", web: "https://nolanai.app/"),
+        preset("tipsport", "Tipsport", "živé prenosy po prihlásení", "#0b3d91", web: "https://www.tipsport.sk/"),
         preset("metaai", "Meta AI", "Meta", "#0866ff", web: "https://www.meta.ai/"),
         preset("qwen", "Qwen", "Alibaba", "#615ced", web: "https://chat.qwen.ai/", api: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
                keyUrl: "https://modelstudio.console.alibabacloud.com/", keyHint: "sk-…"),
