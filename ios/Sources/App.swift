@@ -37,11 +37,12 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var showPanel = false
     @State private var showSettings = false
+    @State private var showAgents = false
     @State private var keyboardUp = false   // s klávesnicou sa stránka zmenší nad ňu (inak by pod ňou ostal čierny pás)
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(showPanel: $showPanel, showSettings: $showSettings)
+            TopBar(showPanel: $showPanel, showSettings: $showSettings, showAgents: $showAgents)
             UpdateBanner().padding(.horizontal, 10).padding(.bottom, 4)
             ZStack {
                 // stránka siaha až po spodný okraj displeja (pod pruh domovskej obrazovky) –
@@ -64,6 +65,14 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottom) { DownloadToast().padding(.bottom, 10) }
+        .overlay(alignment: .topLeading) {
+            if showAgents {
+                ZStack(alignment: .topLeading) {
+                    Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { showAgents = false }
+                    AgentDropdown(close: { showAgents = false }).padding(.top, 50).padding(.leading, 50)
+                }
+            }
+        }
         .sheet(isPresented: $showPanel) { SidePanel(showSettings: $showSettings) }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $web.popup) { p in
@@ -114,6 +123,7 @@ struct TopBar: View {
     @EnvironmentObject var chat: ChatEngine
     @Binding var showPanel: Bool
     @Binding var showSettings: Bool
+    @Binding var showAgents: Bool
 
     var body: some View {
         HStack(spacing: 6) {
@@ -135,40 +145,18 @@ struct TopBar: View {
     }
 
     private var agentMenu: some View {
-        Menu {
-            ForEach(store.webAgents) { a in
-                Button {
-                    if store.s.selection == a.id { web.home(a) } else { store.s.selection = a.id }
-                } label: {
-                    agentLabel(a, checked: store.s.selection == a.id)
-                }
-            }
-            if !store.apiAgents.isEmpty {
-                Button { store.s.selection = "api" } label: {
-                    Label { Text(currentAPI + (store.s.selection == "api" ? "  ✓" : "")) } icon: { Image(systemName: "bubble.left.and.text.bubble.right") }
-                }
-            }
-        } label: {
+        Button { withAnimation(.easeOut(duration: 0.15)) { showAgents.toggle() } } label: {
             HStack(spacing: 6) {
                 if store.s.selection == "api" { APIIcon(size: 18) }
                 else if let a = store.agent(store.s.selection) { AgentIcon(agent: a, size: 18) }
                 Text(currentLabel).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold)).rotationEffect(.degrees(showAgents ? 180 : 0))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .background(Color(.secondarySystemFill))
             .clipShape(Capsule())
             .foregroundColor(.primary)
-        }
-    }
-
-    @ViewBuilder private func agentLabel(_ a: AgentDef, checked: Bool) -> some View {
-        let t = a.name + (checked ? "  ✓" : "")
-        if let img = menuGlyph(a) {
-            Label { Text(t) } icon: { Image(uiImage: img) }
-        } else {
-            Label(t, systemImage: "circle.fill")
         }
     }
 
@@ -254,5 +242,53 @@ struct Onboarding: View {
                 Text(text).font(.subheadline).foregroundColor(.secondary)
             }
         }
+    }
+}
+
+
+/// rozbaľovací zoznam agentov – vlastný (systémové menu zafarbí všetky ikony na oranžovo)
+struct AgentDropdown: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var web: WebManager
+    let close: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(store.webAgents) { a in
+                    row(selected: store.s.selection == a.id, title: a.name) { AgentIcon(agent: a, size: 24) } action: {
+                        if store.s.selection == a.id { web.home(a) } else { store.s.selection = a.id }
+                    }
+                }
+                if !store.apiAgents.isEmpty {
+                    Divider().padding(.vertical, 2)
+                    row(selected: store.s.selection == "api", title: store.apiAgents.count > 1 ? "API (všetci)" : "API · \(store.apiAgents[0].name)") { APIIcon(size: 24) } action: {
+                        store.s.selection = "api"
+                    }
+                }
+            }
+            .padding(6)
+        }
+        .frame(width: 250)
+        .frame(maxHeight: 420)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(.regularMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
+        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
+    }
+
+    private func row<I: View>(selected: Bool, title: String, @ViewBuilder icon: () -> I, action: @escaping () -> Void) -> some View {
+        Button { action(); close() } label: {
+            HStack(spacing: 12) {
+                icon()
+                Text(title).foregroundColor(.primary).lineLimit(1)
+                Spacer(minLength: 0)
+                if selected { Image(systemName: "checkmark").font(.subheadline.weight(.semibold)).foregroundColor(.agentiAccent) }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 9)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

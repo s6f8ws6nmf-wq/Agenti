@@ -1,3 +1,6 @@
+Agenti 1.3.2
+• Zoznam agentov je vlastné rozbaľovacie menu, takže ikony majú skutočné farby (systémové menu ich zafarbilo na oranžovo).
+
 Agenti 1.3.1
 • Meta AI už neprepne do natívnej aplikácie Meta (odkazy typu fb:// sa ignorujú).
 
