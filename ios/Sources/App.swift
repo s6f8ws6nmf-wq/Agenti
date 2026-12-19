@@ -140,12 +140,12 @@ struct TopBar: View {
                 Button {
                     if store.s.selection == a.id { web.home(a) } else { store.s.selection = a.id }
                 } label: {
-                    if store.s.selection == a.id { Label(a.name, systemImage: "checkmark") } else { Text(a.name) }
+                    agentLabel(a, checked: store.s.selection == a.id)
                 }
             }
             if !store.apiAgents.isEmpty {
                 Button { store.s.selection = "api" } label: {
-                    if store.s.selection == "api" { Label(currentAPI, systemImage: "checkmark") } else { Text(currentAPI) }
+                    Label { Text(currentAPI + (store.s.selection == "api" ? "  ✓" : "")) } icon: { Image(systemName: "bubble.left.and.text.bubble.right") }
                 }
             }
         } label: {
@@ -160,6 +160,15 @@ struct TopBar: View {
             .background(Color(.secondarySystemFill))
             .clipShape(Capsule())
             .foregroundColor(.primary)
+        }
+    }
+
+    @ViewBuilder private func agentLabel(_ a: AgentDef, checked: Bool) -> some View {
+        let t = a.name + (checked ? "  ✓" : "")
+        if let img = menuGlyph(a) {
+            Label { Text(t) } icon: { Image(uiImage: img) }
+        } else {
+            Label(t, systemImage: "circle.fill")
         }
     }
 

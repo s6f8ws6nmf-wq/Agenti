@@ -1,3 +1,6 @@
+Agenti 1.3.0
+• Pri každom agentovi sú v menu aj v lište jeho symboly (Claude, Gemini, ChatGPT, Grok, Meta AI…), rovnaké ako v aplikácii pre Mac.
+
 Agenti 1.2.1
 • Prihlásenie do Meta AI (Facebook/Instagram) prebehne priamo v aplikácii, takže po ňom nevyskočí „chyba spojenia“.
 • Všetky odkazy z aplikácie sa otvárajú v Safari.

@@ -125,28 +125,38 @@ extension Color {
     }
 }
 
-/// Ikona agenta: farebný krúžok s písmenom (Grok a tmavé farby sa v tmavom režime zosvetlia)
+/// Názov obrázka so symbolom služby (rovnaké symboly ako v aplikácii pre Mac); nil pre vlastných agentov
+func glyphName(_ a: AgentDef) -> String? {
+    let key = a.preset.isEmpty ? a.id : a.preset
+    return UIImage(named: "G-" + key) != nil ? "G-" + key : nil
+}
+
+/// Symbol služby ako obrázok vhodný do rozbaľovacieho menu (menu inak obrázky zafarbí na jednu farbu)
+func menuGlyph(_ a: AgentDef, size: CGFloat = 22) -> UIImage? {
+    guard let n = glyphName(a), let img = UIImage(named: n) else { return nil }
+    let r = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+    let out = r.image { _ in img.withRenderingMode(.alwaysOriginal).draw(in: CGRect(x: 0, y: 0, width: size, height: size)) }
+    // jednofarebné symboly (čierne) nechaj systém zafarbiť podľa režimu, farebné ostanú pôvodné
+    let mono = ["G-chatgpt", "G-grok", "G-ollama", "G-arena"].contains(n)
+    return out.withRenderingMode(mono ? .alwaysTemplate : .alwaysOriginal)
+}
+
+/// Ikona agenta: symbol služby, pri vlastných agentoch farebný krúžok s písmenom
 struct AgentIcon: View {
     let agent: AgentDef
     var size: CGFloat = 22
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        let dark = agent.color.lowercased() == "#1d1d1f" || agent.color.lowercased() == "#111827" || agent.color.lowercased() == "#1f2937"
-        ZStack {
-            Circle().fill(dark && scheme == .dark ? Color(white: 0.85) : agent.tint)
-            if agent.id == "claude" {
-                Image(systemName: "asterisk").font(.system(size: size * 0.58, weight: .bold)).foregroundColor(.white)
-            } else if agent.id == "gemini" {
-                Image(systemName: "sparkle").font(.system(size: size * 0.55, weight: .bold)).foregroundColor(.white)
-            } else if agent.preset == "arena" {
-                Image(systemName: "bubble.left.and.bubble.right.fill").font(.system(size: size * 0.42)).foregroundColor(dark && scheme == .dark ? .black : .white)
-            } else {
+        if let n = glyphName(agent) {
+            Image(n).resizable().scaledToFit().foregroundColor(.primary).frame(width: size, height: size)
+        } else {
+            ZStack {
+                Circle().fill(agent.tint)
                 Text(String(agent.name.prefix(1)).uppercased())
                     .font(.system(size: size * 0.52, weight: .bold, design: .rounded))
-                    .foregroundColor(dark && scheme == .dark ? .black : .white)
+                    .foregroundColor(.white)
             }
+            .frame(width: size, height: size)
         }
-        .frame(width: size, height: size)
     }
 }
 
