@@ -68,13 +68,13 @@ final class Store: ObservableObject {
     @Published var hiddenUpdate = ""
     var lastUpdateCheck: Date?
 
-    private let settingsKey = "agenti.settings"
+    private static let settingsKey = "agenti.settings"
     private var convURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("rozhovory.json")
     }
 
     init() {
-        if let d = UserDefaults.standard.data(forKey: settingsKey), let v = try? JSONDecoder().decode(Settings.self, from: d) {
+        if let d = UserDefaults.standard.data(forKey: Self.settingsKey), let v = try? JSONDecoder().decode(Settings.self, from: d) {
             s = v
         } else {
             s = Settings()
@@ -92,7 +92,7 @@ final class Store: ObservableObject {
     }
 
     private func save() {
-        if let d = try? JSONEncoder().encode(s) { UserDefaults.standard.set(d, forKey: settingsKey) }
+        if let d = try? JSONEncoder().encode(s) { UserDefaults.standard.set(d, forKey: Self.settingsKey) }
     }
 
     private var saveTask: Task<Void, Never>?

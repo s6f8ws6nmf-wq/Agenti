@@ -198,9 +198,11 @@ final class ChatEngine: ObservableObject {
                         total = await API.countTokens(a, key: key, model: model, system: system, messages: msgs)
                     }
                     let limit = await API.contextLimit(a, key: key, model: model)
-                    await MainActor.run { [weak self] in if !hist.isEmpty { self?.histCache[hk] = h } }
-                    return TokenCount(id: a.id, name: a.name, model: model, tokens: total.0, prompt: text.isEmpty ? 0 : max(0, total.0 - h.0),
-                                      exact: total.1 && h.1, limit: limit, rate: API.rate(a.id))
+                    let histFinal = h
+                    let totalFinal = total
+                    if !hist.isEmpty { await MainActor.run { [weak self] in self?.histCache[hk] = histFinal } }
+                    return TokenCount(id: a.id, name: a.name, model: model, tokens: totalFinal.0, prompt: text.isEmpty ? 0 : max(0, totalFinal.0 - histFinal.0),
+                                      exact: totalFinal.1 && histFinal.1, limit: limit, rate: API.rate(a.id))
                 }
             }
             for await r in group { if let r { rows.append(r) } }

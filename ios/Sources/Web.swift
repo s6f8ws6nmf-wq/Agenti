@@ -292,7 +292,7 @@ final class Downloads: NSObject, WKDownloadDelegate {
 
     func downloadDidFinish(_ download: WKDownload) {
         guard let url = targets.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        DispatchQueue.main.async {
+        Task { @MainActor in
             let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
             if let top = WebManager.topController() {
                 vc.popoverPresentationController?.sourceView = top.view

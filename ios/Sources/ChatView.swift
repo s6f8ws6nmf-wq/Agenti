@@ -305,13 +305,13 @@ struct Markdown: View {
     }
 
     private var parts: [(text: String, code: Bool)] {
-        var out: [(String, Bool)] = []
+        var out: [(text: String, code: Bool)] = []
         var buf: [String] = []
         var inCode = false
         for line in text.components(separatedBy: "\n") {
             if line.trimmingCharacters(in: .whitespaces).hasPrefix("```") {
                 let chunk = buf.joined(separator: "\n")
-                if !chunk.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || inCode { out.append((chunk, inCode)) }
+                if !chunk.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || inCode { out.append((text: chunk, code: inCode)) }
                 buf = []
                 inCode.toggle()
                 continue
@@ -319,7 +319,7 @@ struct Markdown: View {
             buf.append(line)
         }
         let rest = buf.joined(separator: "\n")
-        if !rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out.append((rest, inCode)) }
+        if !rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out.append((text: rest, code: inCode)) }
         return out
     }
 
