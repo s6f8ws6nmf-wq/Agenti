@@ -171,7 +171,7 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         if h.range(of: #"(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$"#, options: .regularExpression) != nil { return true }
         if ["googleusercontent.com", "gstatic.com", "googleapis.com", "youtube.com", "cloudflare.com", "hcaptcha.com", "recaptcha.net",
             "microsoft.com", "live.com", "apple.com", "icloud.com",
-            "facebook.com", "facebook.net", "fbcdn.net", "fbsbx.com", "meta.com", "meta.ai", "instagram.com", "messenger.com"].contains(where: { Agents.hostMatches(h, $0) }) { return true }
+            "facebook.com", "facebook.net", "fb.com", "fb.me", "metastatic.net", "cdninstagram.com", "whatsapp.com", "whatsapp.net", "fbcdn.net", "fbsbx.com", "meta.com", "meta.ai", "instagram.com", "messenger.com"].contains(where: { Agents.hostMatches(h, $0) }) { return true }
         return allowedHosts().contains { Agents.hostMatches(h, $0) }
     }
 
@@ -181,7 +181,14 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         if action.targetFrame != nil, action.targetFrame?.isMainFrame == false { decisionHandler(.allow); return }
         if isInApp(url) { decisionHandler(.allow); return }
         decisionHandler(.cancel)
-        UIApplication.shared.open(url)
+        openOutside(url)
+    }
+
+    /// odkaz mimo aplikácie: web otvorí Safari; vlastné schémy (fb://, intent: …) sa ignorujú,
+    /// aby stránka (napr. Meta AI) nevyhodila používateľa do natívnej aplikácie
+    private func openOutside(_ url: URL) {
+        let sc = url.scheme?.lowercased() ?? ""
+        if ["http", "https", "mailto", "tel", "sms"].contains(sc) { UIApplication.shared.open(url) }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
@@ -213,7 +220,7 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let url = action.request.url else { return nil }
         if !isInApp(url) {
-            UIApplication.shared.open(url)
+            openOutside(url)
             return nil
         }
         // odkaz na rovnaký web agenta → otvorí sa v tej istej stránke
