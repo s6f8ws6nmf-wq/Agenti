@@ -188,11 +188,11 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
-        download.delegate = Downloads.shared
+        download.delegate = DownloadCenter.shared
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
-        download.delegate = Downloads.shared
+        download.delegate = DownloadCenter.shared
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -274,38 +274,6 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         let types = WKWebsiteDataStore.allWebsiteDataTypes()
         await store.removeData(ofTypes: types, modifiedSince: .distantPast)
         for id in Array(views.keys) { discard(id) }
-    }
-}
-
-// MARK: - Sťahovanie súborov zo stránok (obrázky, dokumenty) → ponuka Zdieľať
-
-final class Downloads: NSObject, WKDownloadDelegate {
-    static let shared = Downloads()
-    private var targets: [ObjectIdentifier: URL] = [:]
-
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Stiahnute", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent(suggestedFilename.isEmpty ? "subor" : suggestedFilename)
-        try? FileManager.default.removeItem(at: url)
-        targets[ObjectIdentifier(download)] = url
-        completionHandler(url)
-    }
-
-    func downloadDidFinish(_ download: WKDownload) {
-        guard let url = targets.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        Task { @MainActor in
-            let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-            if let top = WebManager.topController() {
-                vc.popoverPresentationController?.sourceView = top.view
-                vc.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1)
-                top.present(vc, animated: true)
-            }
-        }
-    }
-
-    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        targets[ObjectIdentifier(download)] = nil
     }
 }
 

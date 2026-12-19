@@ -23,6 +23,9 @@ struct Conversation: Identifiable, Codable, Hashable {
     var chosen: [UUID: String] = [:] // skupina -> agent, ktorého odpoveď pokračuje v rozhovore
 }
 
+struct Usage: Codable, Hashable { var input = 0, cacheRead = 0, cacheWrite = 0, output = 0
+    var isEmpty: Bool { input + cacheRead + cacheWrite + output == 0 } }
+
 struct APIError: Error { var message: String; var status: Int = 0 }
 
 /// limit tokenov za minútu u poskytovateľa (z hlavičiek poslednej odpovede)
@@ -208,10 +211,11 @@ enum API {
 
     /// Pošle rozhovor agentovi a priebežne volá onText s novým textom. Vráti model, ktorý odpovedal.
     static func stream(_ a: AgentDef, key: String, model: String, system: String,
-                       messages: [(role: String, text: String)], onText: @escaping (String) async -> Void) async throws -> String {
+                       messages: [(role: String, text: String)], onText: @escaping (String) async -> Void) async throws -> (model: String, usage: Usage) {
         guard !key.isEmpty else { throw APIError(message: "\(a.name): chýba API kľúč. Pridaj ho v Nastaveniach.") }
         guard !model.isEmpty else { throw APIError(message: "\(a.name): nie je vybraný model. Vyber ho v Nastaveniach.") }
-        let req: URLRequest
+        var req: URLRequest
+        var openaiPlain: URLRequest?
         switch a.apiKind {
         case .none:
             throw APIError(message: "\(a.name) nemá API.")
@@ -229,15 +233,28 @@ enum API {
             var msgs: [[String: Any]] = []
             if !system.isEmpty { msgs.append(["role": "system", "content": system]) }
             msgs += messages.map { ["role": $0.role, "content": $0.text] }
-            req = try request("\(a.api)/chat/completions", key: key, kind: .openai, body: ["model": model, "messages": msgs, "stream": true])
+            req = try request("\(a.api)/chat/completions", key: key, kind: .openai, body: ["model": model, "messages": msgs, "stream": true, "stream_options": ["include_usage": true]])
+            openaiPlain = try request("\(a.api)/chat/completions", key: key, kind: .openai, body: ["model": model, "messages": msgs, "stream": true])
         }
 
-        let bytes: URLSession.AsyncBytes, resp: URLResponse
+        var bytes: URLSession.AsyncBytes, resp: URLResponse
         do { (bytes, resp) = try await URLSession.shared.bytes(for: req) } catch {
             if Task.isCancelled { throw CancellationError() }
             throw APIError(message: friendly(a.name, 0, ""))
         }
-        let http = resp as? HTTPURLResponse
+        var http = resp as? HTTPURLResponse
+        // server nepozná stream_options → skúsime bez počítania tokenov
+        if http?.statusCode == 400, let plain = openaiPlain {
+            var data = Data()
+            for try await b in bytes { data.append(b); if data.count > 5000 { break } }
+            if (String(data: data, encoding: .utf8) ?? "").range(of: "stream_options|include_usage", options: [.regularExpression, .caseInsensitive]) != nil {
+                req = plain
+                do { (bytes, resp) = try await URLSession.shared.bytes(for: req) } catch { throw APIError(message: friendly(a.name, 0, "")) }
+                http = resp as? HTTPURLResponse
+            } else {
+                throw APIError(message: friendly(a.name, 400, errorMessage(data)), status: 400)
+            }
+        }
         if let http { recordRate(a, http) }
         let code = http?.statusCode ?? 0
         if code != 200 {
@@ -248,6 +265,7 @@ enum API {
 
         var served = model
         var stop = ""
+        var usage = Usage()
         for try await line in bytes.lines {
             if Task.isCancelled { throw CancellationError() }
             guard line.hasPrefix("data:") else { continue }
@@ -258,11 +276,26 @@ enum API {
             switch a.apiKind {
             case .claude:
                 let type = j["type"] as? String
-                if type == "message_start", let m = (j["message"] as? [String: Any])?["model"] as? String { served = m }
+                if type == "message_start", let msg = j["message"] as? [String: Any] {
+                    if let m = msg["model"] as? String { served = m }
+                    if let u = msg["usage"] as? [String: Any] {
+                        usage.input = (u["input_tokens"] as? Int) ?? 0
+                        usage.cacheRead = (u["cache_read_input_tokens"] as? Int) ?? 0
+                        usage.cacheWrite = (u["cache_creation_input_tokens"] as? Int) ?? 0
+                        usage.output = (u["output_tokens"] as? Int) ?? 0
+                    }
+                }
+                if type == "message_delta", let u = j["usage"] as? [String: Any], let o = u["output_tokens"] as? Int { usage.output = o }
                 if type == "content_block_delta", let delta = j["delta"] as? [String: Any], delta["type"] as? String == "text_delta",
                    let t = delta["text"] as? String { await onText(t) }
                 if type == "message_delta", let s = (j["delta"] as? [String: Any])?["stop_reason"] as? String { stop = s }
             case .gemini:
+                if let u = j["usageMetadata"] as? [String: Any] {
+                    let cached = (u["cachedContentTokenCount"] as? Int) ?? 0
+                    usage.input = max(0, ((u["promptTokenCount"] as? Int) ?? 0) - cached)
+                    usage.cacheRead = cached
+                    usage.output = ((u["candidatesTokenCount"] as? Int) ?? 0) + ((u["thoughtsTokenCount"] as? Int) ?? 0)
+                }
                 if let c = (j["candidates"] as? [[String: Any]])?.first {
                     for p in ((c["content"] as? [String: Any])?["parts"] as? [[String: Any]]) ?? [] where p["thought"] as? Bool != true {
                         if let t = p["text"] as? String { await onText(t) }
@@ -271,6 +304,12 @@ enum API {
                 }
             case .openai:
                 if let m = j["model"] as? String { served = m }
+                if let u = j["usage"] as? [String: Any] {
+                    let cached = ((u["prompt_tokens_details"] as? [String: Any])?["cached_tokens"] as? Int) ?? 0
+                    usage.input = max(0, ((u["prompt_tokens"] as? Int) ?? 0) - cached)
+                    usage.cacheRead = cached
+                    usage.output = (u["completion_tokens"] as? Int) ?? 0
+                }
                 if let c = (j["choices"] as? [[String: Any]])?.first {
                     if let t = (c["delta"] as? [String: Any])?["content"] as? String { await onText(t) }
                     if let f = c["finish_reason"] as? String { stop = f }
@@ -280,7 +319,7 @@ enum API {
         }
         if stop == "refusal" { throw APIError(message: "\(a.name) túto požiadavku odmietol.") }
         if ["max_tokens", "length", "MAX_TOKENS"].contains(stop) { await onText("\n\n_(Odpoveď bola skrátená – dosiahla maximálnu dĺžku.)_") }
-        return served
+        return (served, usage)
     }
 
     // MARK: tokeny

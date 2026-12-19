@@ -1,4 +1,9 @@
-Agenti 1.0.1
-• Stránka agenta siaha až po spodný okraj displeja – zmizol čierny pás v dolnej časti (iPhone s Face ID).
+Agenti 1.1.0
+• Bočný panel ako na Macu: Obľúbené (prompty aj pripnuté rozhovory), Na webe, Rozhovory cez API a dole Sťahovanie, Útrata a Nastavenia.
+• Rozhovory si môžeš pripnúť: potiahni riadok doprava, podrž ho, alebo v ponuke ⋯ › Pripnúť rozhovor. Pripnuté sú hore v Obľúbených.
+• Sťahovanie: súbory zo stránok agentov sa ukladajú a sú v zozname (zdieľať, vymazať), s priebehom sťahovania.
+• Útrata: tokeny a cena odpovedí cez API po mesiacoch a modeloch, mesačný limit.
+• Oprava: s otvorenou klávesnicou už nie je pod stránkou čierny pás.
 
-Agenti 1.0 – prvá verzia: agenti cez web, rozhovory cez API s porovnaním, počítadlo tokenov, obľúbené prompty a posledné rozhovory z webu.
+Agenti 1.0.1 – stránka agenta siaha až po spodný okraj displeja.
+Agenti 1.0 – prvá verzia.

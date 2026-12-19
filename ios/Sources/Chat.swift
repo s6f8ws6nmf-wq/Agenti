@@ -33,6 +33,7 @@ final class ChatEngine: ObservableObject {
 
     func delete(_ id: UUID) {
         stop(id)
+        store.unpinConv(id)
         store.convs.removeAll { $0.id == id }
         if currentID == id { newConversation() }
         store.saveConvs()
@@ -121,7 +122,7 @@ final class ChatEngine: ObservableObject {
             var buffer = ""
             var lastFlush = Date()
             do {
-                let served = try await API.stream(a, key: key, model: model, system: system, messages: history) { delta in
+                let result = try await API.stream(a, key: key, model: model, system: system, messages: history) { delta in
                     buffer += delta
                     if Date().timeIntervalSince(lastFlush) > 0.08 {
                         let chunk = buffer
@@ -131,6 +132,8 @@ final class ChatEngine: ObservableObject {
                     }
                 }
                 let rest = buffer
+                let served = result.model
+                self?.store.recordUsage(agent: a.id, model: served, result.usage)
                 self?.update(cid, mid) { m in
                     m.text += rest
                     m.model = served

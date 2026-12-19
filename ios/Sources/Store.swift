@@ -27,9 +27,15 @@ enum Keychain {
 
 // MARK: - Uložené údaje
 
+/// Obľúbené: prompt, pripnutý rozhovor z webu alebo pripnutý rozhovor cez API
 struct Favorite: Identifiable, Codable, Hashable {
     var id = UUID()
-    var text: String
+    var text: String               // prompt, alebo názov pripnutého rozhovoru
+    var kind: String? = nil        // nil / "prompt", "web", "conv"
+    var agent: String? = nil
+    var url: String? = nil         // web
+    var conv: UUID? = nil          // API
+    var isPrompt: Bool { kind == nil || kind == "prompt" }
 }
 
 struct WebHistoryItem: Identifiable, Codable, Hashable {
@@ -57,12 +63,73 @@ struct Settings: Codable {
     var apiTarget = "all"                       // "all" alebo id agenta
     var system = ""
     var lastConv: UUID?
+    var prices: [String: ModelPrice] = [:]
+    var budget: Double?
+
+    private var usageURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("spotreba.json")
+    }
+
+    func saveUsage() {
+        let list = usage, url = usageURL
+        DispatchQueue.global(qos: .utility).async {
+            if let d = try? JSONEncoder().encode(list) { try? d.write(to: url, options: [.atomic, .completeFileProtection]) }
+        }
+    }
+
+    // MARK: pripnuté rozhovory
+
+    func isPinnedWeb(_ url: String) -> Bool { s.favorites.contains { $0.kind == "web" && $0.url == url } }
+    func isPinnedConv(_ id: UUID) -> Bool { s.favorites.contains { $0.kind == "conv" && $0.conv == id } }
+
+    func pinWeb(agent: String, url: String, title: String) {
+        guard !isPinnedWeb(url) else { return }
+        let t = title.isEmpty ? (s.webHistory.first { $0.url == url }?.title ?? "") : title
+        s.favorites.insert(Favorite(text: t.isEmpty ? "Rozhovor bez názvu" : t, kind: "web", agent: agent, url: url), at: 0)
+    }
+
+    func unpinWeb(_ url: String) { s.favorites.removeAll { $0.kind == "web" && $0.url == url } }
+
+    func pinConv(_ c: Conversation) {
+        guard !isPinnedConv(c.id) else { return }
+        let agent = Array(Set(c.messages.compactMap(\.agent))).sorted().first
+        s.favorites.insert(Favorite(text: c.title, kind: "conv", agent: agent, conv: c.id), at: 0)
+    }
+
+    func unpinConv(_ id: UUID) { s.favorites.removeAll { $0.kind == "conv" && $0.conv == id } }
+
+    /// adresa rozhovoru na stránke agenta (len ak ide o rozhovor, nie úvodná stránka)
+    func chatURL(agent: String, url: String) -> String? { matchHistory(agent, url)?.url }
+
+    init() {}
+
+    // staršie uložené nastavenia nemajú nové položky – chýbajúce sa doplnia predvolenými hodnotami
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? false
+        custom = try c.decodeIfPresent([AgentDef].self, forKey: .custom) ?? []
+        order = try c.decodeIfPresent([String].self, forKey: .order) ?? []
+        enabled = try c.decodeIfPresent([String: Bool].self, forKey: .enabled) ?? [:]
+        modes = try c.decodeIfPresent([String: Mode].self, forKey: .modes) ?? [:]
+        models = try c.decodeIfPresent([String: String].self, forKey: .models) ?? [:]
+        modelCache = try c.decodeIfPresent([String: [String]].self, forKey: .modelCache) ?? [:]
+        hasKey = try c.decodeIfPresent([String: String].self, forKey: .hasKey) ?? [:]
+        favorites = try c.decodeIfPresent([Favorite].self, forKey: .favorites) ?? []
+        webHistory = try c.decodeIfPresent([WebHistoryItem].self, forKey: .webHistory) ?? []
+        selection = try c.decodeIfPresent(String.self, forKey: .selection) ?? "claude"
+        apiTarget = try c.decodeIfPresent(String.self, forKey: .apiTarget) ?? "all"
+        system = try c.decodeIfPresent(String.self, forKey: .system) ?? ""
+        lastConv = try c.decodeIfPresent(UUID.self, forKey: .lastConv)
+        prices = try c.decodeIfPresent([String: ModelPrice].self, forKey: .prices) ?? [:]
+        budget = try c.decodeIfPresent(Double.self, forKey: .budget)
+    }
 }
 
 @MainActor
 final class Store: ObservableObject {
     @Published var s: Settings { didSet { save() } }
     @Published var convs: [Conversation] = []
+    @Published var usage: [UsageEntry] = []
     @Published var appUpdate: AppUpdate?
     @Published var updateInfo = ""
     @Published var hiddenUpdate = ""
@@ -82,6 +149,7 @@ final class Store: ObservableObject {
         if let d = try? Data(contentsOf: convURL), let v = try? JSONDecoder().decode([Conversation].self, from: d) {
             convs = v
         }
+        if let d = try? Data(contentsOf: usageURL), let v = try? JSONDecoder().decode([UsageEntry].self, from: d) { usage = v }
         // odpovede, ktoré sa nedokončili pri zatvorení appky
         for i in convs.indices {
             for j in convs[i].messages.indices where convs[i].messages[j].pending {
@@ -214,7 +282,7 @@ final class Store: ObservableObject {
         s.webHistory = Array(list.prefix(150))
     }
 
-    private func matchHistory(_ id: String, _ url: String) -> (key: String, kind: String, url: String)? {
+    fileprivate func matchHistory(_ id: String, _ url: String) -> (key: String, kind: String, url: String)? {
         let clean = url.components(separatedBy: CharacterSet(charactersIn: "?#")).first ?? url
         for rule in Agents.historyRules[id] ?? [] {
             if let re = try? NSRegularExpression(pattern: rule.pattern),

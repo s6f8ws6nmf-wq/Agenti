@@ -37,6 +37,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var showPanel = false
     @State private var showSettings = false
+    @State private var keyboardUp = false   // s klávesnicou sa stránka zmenší nad ňu (inak by pod ňou ostal čierny pás)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -46,7 +47,7 @@ struct RootView: View {
                 // stránka siaha až po spodný okraj displeja (pod pruh domovskej obrazovky) –
                 // WebKit si okraje dorovná sám farbou stránky, inak tam ostane čierny pás
                 WebContainer(manager: web)
-                    .ignoresSafeArea(.container, edges: .bottom)
+                    .ignoresSafeArea(.container, edges: keyboardUp ? Edge.Set([]) : Edge.Set.bottom)
                     .opacity(isWeb ? 1 : 0)
                     .allowsHitTesting(isWeb)
                 if isWeb, !web.errorText.isEmpty {
@@ -62,6 +63,7 @@ struct RootView: View {
                 if !isWeb { ChatView() }
             }
         }
+        .overlay(alignment: .bottom) { DownloadToast().padding(.bottom, 10) }
         .sheet(isPresented: $showPanel) { SidePanel(showSettings: $showSettings) }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $web.popup) { p in
@@ -75,6 +77,8 @@ struct RootView: View {
         }
         .sheet(item: $web.external) { url in SafariView(url: url).ignoresSafeArea() }
         .fullScreenCover(isPresented: Binding(get: { !store.s.onboarded }, set: { _ in })) { Onboarding() }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
         .onAppear(perform: sync)
         .onChange(of: store.s.selection) { _ in sync() }
         .onChange(of: store.webAgents.map(\.id)) { ids in
@@ -166,11 +170,25 @@ struct TopBar: View {
         Menu {
             if store.s.selection == "api" {
                 Button { chat.newConversation() } label: { Label("Nový rozhovor", systemImage: "square.and.pencil") }
+                if let c = chat.current {
+                    if store.isPinnedConv(c.id) {
+                        Button { store.unpinConv(c.id) } label: { Label("Odopnúť rozhovor", systemImage: "pin.slash") }
+                    } else {
+                        Button { store.pinConv(c) } label: { Label("Pripnúť rozhovor", systemImage: "pin") }
+                    }
+                }
             } else if let a = store.agent(store.s.selection) {
                 Button { web.home(a) } label: { Label("Nový rozhovor", systemImage: "square.and.pencil") }
                 Button { web.back() } label: { Label("Späť", systemImage: "chevron.backward") }.disabled(!web.canBack)
                 Button { web.forward() } label: { Label("Dopredu", systemImage: "chevron.forward") }.disabled(!web.canForward)
                 Button { web.reload() } label: { Label("Obnoviť", systemImage: "arrow.clockwise") }
+                if let u = web.active?.url, let clean = store.chatURL(agent: a.id, url: u.absoluteString) {
+                    if store.isPinnedWeb(clean) {
+                        Button { store.unpinWeb(clean) } label: { Label("Odopnúť rozhovor", systemImage: "pin.slash") }
+                    } else {
+                        Button { store.pinWeb(agent: a.id, url: clean, title: web.title) } label: { Label("Pripnúť rozhovor", systemImage: "pin") }
+                    }
+                }
                 if let u = web.active?.url {
                     ShareLink(item: u) { Label("Zdieľať odkaz", systemImage: "square.and.arrow.up") }
                     Button { UIApplication.shared.open(u) } label: { Label("Otvoriť v Safari", systemImage: "safari") }
