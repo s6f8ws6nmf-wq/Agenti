@@ -1,20 +1,20 @@
 {
-  "version": "2.18.0",
-  "date": "2026-12-12",
+  "version": "2.19.0",
+  "date": "2026-12-19",
   "notes": [
-    "Tokeny: aj zostávajúci limit u poskytovateľa (tokeny za minútu) s upozornením pred chybou 429"
+    "Arena (arena.ai) medzi agentmi na pridanie"
   ],
   "minElectron": "37.0.0",
   "files": [
     {
       "name": "app.asar",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.18.0/app.asar",
-      "sha256": "40422fe8ec205bb7d7a07b36ea00005d47acc1eb7e20331d6d99c907ba538568",
-      "size": 4210267
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.19.0/app.asar",
+      "sha256": "d46f6ec5134bc2216681138cf65e37817d566aa4ba674e9b6cc8d3e8e57cdeb3",
+      "size": 4211632
     },
     {
       "name": "electron.icns",
-      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.18.0/electron.icns",
+      "url": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Agenti/main/update/agenti2/2.19.0/electron.icns",
       "sha256": "bb21e57ec80d87b3bd3c0bb5556a3901032b016798b60644edf14fd1f8291f49",
       "size": 428501
     }

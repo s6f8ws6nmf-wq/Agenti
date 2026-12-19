@@ -243,11 +243,11 @@ const HISTORY = {
   gemini: [{ re: /^https:\/\/gemini\.google\.com\/(?:u\/\d+\/)?app\/([0-9a-f]{8,40})\/?(?:[?#].*)?$/, kind: "chat" }],
 };
 const MAX_HISTORY = 150;
-const GENERIC_TITLES = /^(claude|claude code|chatgpt|grok|gemini|google gemini|new chat|nový chat|nová konverzácia|untitled)$/i;
+const GENERIC_TITLES = /^(claude|claude code|chatgpt|grok|gemini|google gemini|arena|lmarena|new chat|nový chat|nová konverzácia|untitled)$/i;
 
 function cleanTitle(t, agentName) {
   let out = String(t || "").replace(/\s+/g, " ").trim();
-  const names = ["Claude Code", "Claude", "ChatGPT", "Grok", "Google Gemini", "Gemini", agentName].filter(Boolean);
+  const names = ["Claude Code", "Claude", "ChatGPT", "Grok", "Google Gemini", "Gemini", "LMArena", agentName].filter(Boolean);
   for (const n of names) out = out.replace(new RegExp(`\\s*[-|–·:]\\s*${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i"), "");
   out = out.trim().slice(0, 140);
   return GENERIC_TITLES.test(out) || (agentName && out.toLowerCase() === agentName.toLowerCase()) ? "" : out;
@@ -265,7 +265,7 @@ function matchHistory(id, url) {
   try {
     const u = new URL(url);
     const home = new URL(site.url);
-    if (!hostMatches(u.hostname, home.hostname.replace(/^www\./, "")) || u.pathname.replace(/\/+$/, "") === home.pathname.replace(/\/+$/, "") || u.pathname.length < 3) return null;
+    if (!sameSite(u.hostname, home.hostname.replace(/^www\./, "")) || u.pathname.replace(/\/+$/, "") === home.pathname.replace(/\/+$/, "") || u.pathname.length < 3) return null;
     return { key: `${id}:${u.pathname}`, kind: "chat", url: `${u.origin}${u.pathname}` };
   } catch {
     return null;
@@ -616,6 +616,10 @@ function siteDomain(host) {
 }
 
 // Pridaní agenti: [{ id, web }] – nahradí predchádzajúci zoznam.
+// Weby, ktoré presmerúvajú na inú doménu (Arena: arena.ai ↔ lmarena.ai).
+const SITE_ALIASES = { "arena.ai": ["lmarena.ai"], "lmarena.ai": ["arena.ai"] };
+const sameSite = (host, homeHost) => [homeHost, ...(SITE_ALIASES[homeHost] || [])].some((d) => hostMatches(host, d));
+
 function setSites(list) {
   for (const id of Object.keys(SITES)) if (!BUILTIN_SITES[id]) delete SITES[id];
   CUSTOM_TRUSTED.clear();
@@ -625,6 +629,7 @@ function setSites(list) {
     if (!home) continue;
     SITES[c.id] = { url: c.web, home };
     CUSTOM_TRUSTED.add(siteDomain(home));
+    for (const a of SITE_ALIASES[siteDomain(home)] || []) CUSTOM_TRUSTED.add(a);
   }
   for (const vid of [...views.keys()]) if (!SITES[agentOf(vid)]) discard(vid);
 }

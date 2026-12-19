@@ -121,8 +121,15 @@
     `<path d="M-24,-52 C-8,-58 8,-58 24,-52 C52,-42 62,-12 58,16 C56,34 66,48 66,70 V90 M-58,16 C-62,-12 -52,-42 -24,-52 M-58,16 C-56,34 -66,48 -66,70 V90"/>` +
     `<ellipse cx="0" cy="34" rx="28" ry="20"/></g><g fill="currentColor"><circle cx="-28" cy="-6" r="8"/><circle cx="28" cy="-6" r="8"/></g>`;
 
+  // Arena – dve bubliny oproti sebe (porovnanie dvoch modelov)
+  const arena = () =>
+    `<g fill="none" stroke="currentColor" stroke-width="13" stroke-linejoin="round" stroke-linecap="round">` +
+    `<path d="M-84,-58 H-6 a14,14 0 0 1 14,14 V2 a14,14 0 0 1 -14,14 H-46 L-70,38 V16 H-84 a14,14 0 0 1 -14,-14 V-44 a14,14 0 0 1 14,-14 Z"/>` +
+    `<path d="M24,-10 H84 a14,14 0 0 1 14,14 V48 a14,14 0 0 1 -14,14 H70 V84 L46,62 H24"/></g>` +
+    `<g fill="currentColor"><circle cx="-66" cy="-21" r="8"/><circle cx="-36" cy="-21" r="8"/><circle cx="54" cy="26" r="8"/></g>`;
+
   const map = { claude, gemini, chatgpt, grok, groq };
-  const presets = { perplexity, mistral, deepseek, copilot, nolanai, metaai, qwen, kimi, huggingface, openrouter, ollama };
+  const presets = { perplexity, mistral, deepseek, copilot, nolanai, metaai, qwen, kimi, huggingface, arena, openrouter, ollama };
   // Pridaní agenti: farebný krúžok s prvým písmenom názvu (app.js plní window.AgentCustom).
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const letter = (info) => {
