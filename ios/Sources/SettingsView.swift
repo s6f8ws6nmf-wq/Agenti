@@ -35,6 +35,17 @@ struct SettingsView: View {
                     Text("Pokyn, ktorý dostane každý agent pri rozhovore cez API.")
                 }
 
+                Section {
+                    HStack {
+                        Image(systemName: "textformat.size.smaller")
+                        Slider(value: $store.s.inputScale, in: 1.0...1.8, step: 0.05)
+                        Image(systemName: "textformat.size.larger")
+                    }
+                    .onChange(of: store.s.inputScale) { v in web.applyInputScale(v) }
+                } header: { Text("Pole na písanie na webe") } footer: {
+                    Text("Zväčší pole na písanie a tlačidlo odoslania na stránkach agentov (\(String(format: "%.2f", store.s.inputScale))×). Funguje podľa rozloženia stránky – ak sa na niektorej nezväčší, daj vedieť.")
+                }
+
                 UpdateSection()
 
                 Section("Údaje") {

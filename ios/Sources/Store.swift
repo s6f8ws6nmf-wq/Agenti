@@ -65,6 +65,7 @@ struct Settings: Codable {
     var lastConv: UUID?
     var prices: [String: ModelPrice] = [:]
     var budget: Double?
+    var inputScale: Double = 1.3                // zväčšenie poľa na písanie a tlačidla odoslania na webe
 
     init() {}
 
@@ -87,6 +88,7 @@ struct Settings: Codable {
         lastConv = try c.decodeIfPresent(UUID.self, forKey: .lastConv)
         prices = try c.decodeIfPresent([String: ModelPrice].self, forKey: .prices) ?? [:]
         budget = try c.decodeIfPresent(Double.self, forKey: .budget)
+        inputScale = try c.decodeIfPresent(Double.self, forKey: .inputScale) ?? 1.3
     }
 }
 

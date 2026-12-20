@@ -1,3 +1,6 @@
+Agenti 1.5.0
+• Väčšie pole na písanie a tlačidlo odoslania na webe (Nastavenia → Pole na písanie na webe, posuvník).
+
 Agenti 1.4.1
 • Tlmenejšia „pálená oranžová“ (burnt orange) namiesto výraznej oranžovej: farba tlačidiel, ikona aplikácie aj ikona API.
 

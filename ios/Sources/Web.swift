@@ -37,8 +37,44 @@ final class WebManager: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         c.mediaTypesRequiringUserActionForPlayback = []
         c.preferences.javaScriptCanOpenWindowsAutomatically = true
         // Google a ďalší pri prihlásení odmietajú „vložené prehliadače“ – stránka sa predstaví ako Safari
+        let ucc = WKUserContentController()
+        ucc.addUserScript(WKUserScript(source: Self.scaleScript(store?.s.inputScale ?? 1.3), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        c.userContentController = ucc
         c.applicationNameForUserAgent = "Version/18.0 Mobile/15E148 Safari/604.1"
         return c
+    }
+
+    /// Zväčší pole na písanie spolu s tlačidlami okolo (CSS zoom na nadradený blok poľa). Hľadá sa viditeľné
+    /// textové pole; blok sa vyberie ako najbližší <fieldset>/<form>, inak pár úrovní nad poľom.
+    static func scaleScript(_ scale: Double) -> String {
+        """
+        (function () {
+          window.__agentiScale = \(scale);
+          if (window.__agentiScaleInstalled) { window.__agentiApply && window.__agentiApply(); return; }
+          window.__agentiScaleInstalled = true;
+          const box = (el) => el.closest('fieldset, form') || el.parentElement?.parentElement?.parentElement || el.parentElement;
+          window.__agentiApply = () => {
+            const s = window.__agentiScale || 1;
+            const tb = [...document.querySelectorAll('textarea, [contenteditable="true"], [role="textbox"]')]
+              .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 80 && r.height > 14; });
+            for (const e of tb) {
+              const b = box(e);
+              if (!b || b === document.body) continue;
+              if (b.dataset.agentiScale === String(s)) continue;
+              b.style.zoom = s === 1 ? '' : String(s);
+              b.dataset.agentiScale = String(s);
+            }
+          };
+          new MutationObserver(() => window.__agentiApply()).observe(document.documentElement, { childList: true, subtree: true });
+          window.__agentiApply();
+        })();
+        """
+    }
+
+    /// nové zväčšenie použije na všetky otvorené stránky
+    func applyInputScale(_ scale: Double) {
+        let js = "window.__agentiScale = \(scale); document.querySelectorAll('[data-agenti-scale]').forEach(e => { e.style.zoom = ''; delete e.dataset.agentiScale; }); window.__agentiApply && window.__agentiApply();"
+        for v in views.values { v.evaluateJavaScript(js, completionHandler: nil) }
     }
 
     func view(for agent: AgentDef) -> WKWebView {
