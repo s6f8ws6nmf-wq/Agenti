@@ -61,7 +61,7 @@ Predtým **Agenti** (1.x) – webové stránky agentov, prepínanie v menu aplik
   iný prehliadač (Chrome, Firefox), skutočnú identitu Electronu akceptuje.
 - **Nastavenia majú krížik** vpravo hore; zatvoríš ich aj klávesom Esc alebo ⌘W.
 
-## Agenti 2.19.0 (predtým Agenti 2.0)
+## Agenti 2.20.0 (predtým Agenti 2.0)
 
 ### Ako začať
 
@@ -77,6 +77,10 @@ vlož API kľúč. Agenti ho overia a uloží zašifrovaný v Kľúčenke macOS:
 
 > API sa platí podľa spotreby u každého poskytovateľa – **oddelene** od predplatného
 > Claude Pro, ChatGPT Plus, SuperGrok či Gemini Advanced. Gemini má aj bezplatnú úroveň.
+
+### Novinky v 2.20.0
+
+- **Pálená oranžová (burnt orange)** namiesto výraznejšej oranžovej: akcentová farba aplikácie a nová ikona.
 
 ### Novinky v 2.19.0
 
