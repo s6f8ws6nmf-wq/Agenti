@@ -16,7 +16,7 @@
   --hover: rgba(0, 0, 0, 0.05);
   --active: rgba(0, 0, 0, 0.08);
   --user: #ecebe8;
-  --accent: #d9693f;
+  --accent: #cc5500;
   --primary: #1d1d1f;
   --primary-fg: #fff;
   --danger: #c2412d;
@@ -241,7 +241,7 @@ button.compare-head .ic svg { transition: transform 0.15s; }
 button.compare-head:not(:disabled)[aria-expanded="true"] .ic svg { transform: rotate(90deg); }
 .summary-card {
   max-width: 820px; margin: 0 0 14px; padding: 14px 18px 10px; border-radius: 14px;
-  background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent, #d9693f) 45%, var(--line)); box-shadow: var(--shadow);
+  background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent, #cc5500) 45%, var(--line)); box-shadow: var(--shadow);
 }
 .summary-card .who { margin-top: 0; }
 .summary-card .actions { opacity: 1; }
