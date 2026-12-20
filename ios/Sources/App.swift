@@ -27,7 +27,7 @@ struct AgentiApp: App {
 }
 
 extension Color {
-    static let agentiAccent = Color(hex: "#f2621f")!
+    static let agentiAccent = Color(hex: "#cc5500")!
 }
 
 struct RootView: View {

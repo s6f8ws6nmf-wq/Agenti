@@ -166,7 +166,7 @@ struct APIIcon: View {
     var size: CGFloat = 22
     var body: some View {
         ZStack {
-            Circle().fill(LinearGradient(colors: [Color(hex: "#ff9433")!, Color(hex: "#f2621f")!], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Circle().fill(LinearGradient(colors: [Color(hex: "#e08a4f")!, Color(hex: "#b34a00")!], startPoint: .topLeading, endPoint: .bottomTrailing))
             Image(systemName: "bubble.left.and.text.bubble.right.fill").font(.system(size: size * 0.45)).foregroundColor(.white)
         }
         .frame(width: size, height: size)

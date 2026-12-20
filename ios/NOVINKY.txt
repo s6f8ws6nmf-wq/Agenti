@@ -1,3 +1,6 @@
+Agenti 1.4.1
+• Tlmenejšia „pálená oranžová“ (burnt orange) namiesto výraznej oranžovej: farba tlačidiel, ikona aplikácie aj ikona API.
+
 Agenti 1.4.0
 • Nová predvoľba Tipsport (tipsport.sk): Nastavenia → Pridať agenta → Tipsport. Prihlásiš sa na jeho stránke a otvoríš živé prenosy.
 
